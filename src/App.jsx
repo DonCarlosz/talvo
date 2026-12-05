@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CreditCard, LogOut, PlusCircle, ShieldCheck, Wallet } from 'lucide-react';
 import { talvoApi } from './lib/api.js';
+import { useLivePolling } from './lib/useLivePolling.js';
 import { connectSolanaWallet, disconnectSolanaWallet, shortAddress } from './lib/wallet.js';
 import { CheckoutView } from './components/CheckoutView.jsx';
 import { CreateInvoiceView } from './components/CreateInvoiceView.jsx';
@@ -10,7 +11,7 @@ export default function App() {
   const params = new URLSearchParams(window.location.search);
   const pathMatch = window.location.pathname.match(/^\/pay\/([^/]+)$/);
   const urlInvoice = params.get('invoice') || (pathMatch ? decodeURIComponent(pathMatch[1]) : null);
-  const urlCheckMint = params.get('checkMint');
+  const urlCheckMint = params.get('checkMint') || params.get('mint');
 
   const [tab, setTab] = useState(urlCheckMint ? 'check' : 'pay');
   const [config, setConfig] = useState(null);
@@ -19,19 +20,30 @@ export default function App() {
   const [wallet, setWallet] = useState(null);
   const [walletToast, setWalletToast] = useState('');
 
+  const refreshInvoices = async ({ isInitial = false } = {}) => {
+    try {
+      const res = await talvoApi.listInvoices();
+      const list = res.invoices || [];
+      setInvoices(list);
+      if (isInitial && !urlInvoice && list.length > 0) {
+        setActiveInvoiceId(list[0].id);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   useEffect(() => {
     talvoApi.getConfig().then(setConfig).catch(() => {});
-    talvoApi
-      .listInvoices()
-      .then((res) => {
-        const list = res.invoices || [];
-        setInvoices(list);
-        if (!urlInvoice && list.length > 0) {
-          setActiveInvoiceId(list[0].id);
-        }
-      })
-      .catch(() => {});
+    refreshInvoices({ isInitial: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useLivePolling(() => refreshInvoices({ isInitial: false }), {
+    intervalMs: 20_000,
+    enabled: true,
+  });
 
   async function handleConnectWallet() {
     setWalletToast('');

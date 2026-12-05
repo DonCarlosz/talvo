@@ -6,9 +6,12 @@ import { LivePulseBar } from './LivePulseBar.jsx';
 import { SafetyShieldCard } from './SafetyShieldCard.jsx';
 import { CoinGeckoAttribution } from './CoinGeckoAttribution.jsx';
 
-function Sparkline({ points }) {
+function Sparkline({ points, livePrice = null }) {
   if (!points || points.length < 2) return null;
   const vals = points.map((p) => p.close);
+  if (Number.isFinite(livePrice) && livePrice > 0) {
+    vals[vals.length - 1] = livePrice;
+  }
   const min = Math.min(...vals);
   const max = Math.max(...vals);
   const span = max - min || 1;
@@ -20,10 +23,11 @@ function Sparkline({ points }) {
   const coords = vals.map((v, idx) => {
     const x = (idx / (vals.length - 1)) * w;
     const y = h - 10 - ((v - min) / span) * (h - 20);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
+    return { x, y, str: `${x.toFixed(1)},${y.toFixed(1)}` };
   });
 
-  const linePath = `M ${coords.join(' L ')}`;
+  const last = coords[coords.length - 1];
+  const linePath = `M ${coords.map((c) => c.str).join(' L ')}`;
   const areaPath = `${linePath} L ${w},${h} L 0,${h} Z`;
 
   return (
@@ -36,6 +40,8 @@ function Sparkline({ points }) {
       </defs>
       <path d={areaPath} fill="url(#talvoSpark)" />
       <path d={linePath} fill="none" stroke={color} strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+      <circle cx={last.x} cy={last.y} r="6" fill={color} opacity="0.25" />
+      <circle cx={last.x} cy={last.y} r="3" fill={color} />
     </svg>
   );
 }
@@ -48,7 +54,9 @@ export function TokenCheckView({ initialMint = '' }) {
   const [loading, setLoading] = useState(false);
   const [loadingRisky, setLoadingRisky] = useState(false);
   const [error, setError] = useState('');
+  const [pricePulse, setPricePulse] = useState('');
   const reqIdRef = useRef(0);
+  const prevPriceRef = useRef(null);
 
   async function inspect(mint, { silent = false } = {}) {
     const clean = String(mint || '').trim();
@@ -61,10 +69,17 @@ export function TokenCheckView({ initialMint = '' }) {
       setLoading(true);
       setError('');
       setInspectedMint(clean);
+      prevPriceRef.current = null;
     }
     try {
       const data = await talvoApi.checkToken(clean);
       if (reqId !== reqIdRef.current) return false;
+      const nextPrice = data?.market?.priceUsd;
+      if (silent && prevPriceRef.current != null && nextPrice != null && nextPrice !== prevPriceRef.current) {
+        setPricePulse(nextPrice > prevPriceRef.current ? 'up' : 'down');
+        setTimeout(() => setPricePulse(''), 1400);
+      }
+      if (nextPrice != null) prevPriceRef.current = nextPrice;
       setResult(data);
       if (!silent) livePoll.markUpdated();
       return true;
@@ -80,7 +95,7 @@ export function TokenCheckView({ initialMint = '' }) {
   }
 
   const livePoll = useLivePolling(() => inspect(inspectedMint, { silent: true }), {
-    intervalMs: 25_000,
+    intervalMs: 20_000,
     enabled: Boolean(inspectedMint && !loading),
   });
 
@@ -131,7 +146,7 @@ export function TokenCheckView({ initialMint = '' }) {
           <div className="flex flex-wrap items-center gap-2.5">
             <LivePulseBar
               label="Live Token Feed"
-              intervalSec={25}
+              intervalSec={20}
               isSyncing={livePoll.isSyncing}
               paused={livePoll.paused}
               secondsAgo={livePoll.secondsAgo}
@@ -227,7 +242,15 @@ export function TokenCheckView({ initialMint = '' }) {
               <div className="flex items-baseline justify-between">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#526863]">Live Price · 7D</p>
-                  <p className="mt-0.5 font-mono text-2xl font-extrabold text-[#0F1F1C] tabular-nums">
+                  <p
+                    className={`mt-0.5 inline-block rounded-lg px-1.5 py-0.5 font-mono text-2xl font-extrabold tabular-nums transition-colors duration-500 ${
+                      pricePulse === 'up'
+                        ? 'bg-emerald-100 text-[#047857]'
+                        : pricePulse === 'down'
+                          ? 'bg-rose-100 text-[#BE123C]'
+                          : 'text-[#0F1F1C]'
+                    }`}
+                  >
                     ${result.market.priceUsd < 0.01 ? result.market.priceUsd.toFixed(7) : result.market.priceUsd.toFixed(4)}
                   </p>
                 </div>
@@ -248,7 +271,7 @@ export function TokenCheckView({ initialMint = '' }) {
                 </span>
               </div>
               <div className="mt-4">
-                <Sparkline points={result.sparkline} />
+                <Sparkline points={result.sparkline} livePrice={result.market.priceUsd} />
               </div>
             </div>
 

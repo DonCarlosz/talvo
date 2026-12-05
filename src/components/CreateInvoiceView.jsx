@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Copy, ExternalLink, Loader2, QrCode, Shield, Sparkles } from 'lucide-react';
 import { talvoApi } from '../lib/api.js';
+import { useLivePolling } from '../lib/useLivePolling.js';
+import { LivePulseBar } from './LivePulseBar.jsx';
 import { CoinGeckoAttribution } from './CoinGeckoAttribution.jsx';
 
 const DEFAULT_DEMO_WALLET = 'vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg';
@@ -19,12 +21,50 @@ export function CreateInvoiceView({ config, wallet, onCreated }) {
   const [error, setError] = useState('');
   const [created, setCreated] = useState(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [liveFx, setLiveFx] = useState(null);
+  const fxReqRef = useRef(0);
 
   useEffect(() => {
     if (wallet?.publicKey && merchantWallet === DEFAULT_DEMO_WALLET) {
       setMerchantWallet(wallet.publicKey);
     }
   }, [wallet?.publicKey, merchantWallet]);
+
+  const fetchLivePreview = async ({ silent = false } = {}) => {
+    const reqId = ++fxReqRef.current;
+    try {
+      if (created?.invoice?.id) {
+        const fresh = await talvoApi.getInvoice(created.invoice.id);
+        if (reqId !== fxReqRef.current) return false;
+        setCreated(fresh);
+        if (!silent) livePoll.markUpdated();
+        return true;
+      }
+      const amt = Number(fiatAmount);
+      if (!Number.isFinite(amt) || amt < 0.01) return false;
+      const fx = await talvoApi.getFxPreview({ fiatAmount: amt, fiatCode });
+      if (reqId !== fxReqRef.current) return false;
+      setLiveFx(fx);
+      if (!silent) livePoll.markUpdated();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const livePoll = useLivePolling(() => fetchLivePreview({ silent: true }), {
+    intervalMs: 15_000,
+    enabled: Boolean(created?.invoice?.id || (Number(fiatAmount) >= 0.01 && fiatCode)),
+  });
+
+  useEffect(() => {
+    if (created?.invoice?.id) return undefined;
+    const t = setTimeout(() => {
+      fetchLivePreview({ silent: false });
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fiatAmount, fiatCode, created?.invoice?.id]);
 
   const currencies = config?.currencies || [];
 
@@ -205,12 +245,23 @@ export function CreateInvoiceView({ config, wallet, onCreated }) {
         </div>
 
         {/* Right: Live Preview / Generated Payment Link & QR */}
-        <div className="lg:col-span-5">
+        <div className="space-y-3 lg:col-span-5">
+          <div className="flex justify-end">
+            <LivePulseBar
+              label={created ? 'Live Invoice & QR' : 'Live CoinGecko FX'}
+              intervalSec={15}
+              isSyncing={livePoll.isSyncing}
+              paused={livePoll.paused}
+              secondsAgo={livePoll.secondsAgo}
+              onTogglePause={livePoll.togglePaused}
+              onRefreshNow={livePoll.triggerSync}
+            />
+          </div>
           {created ? (
             <div className="mint-card rounded-3xl border-[#059669]/35 bg-[#ECF4F1]/50 p-6 space-y-5">
               <div className="flex items-center justify-between">
                 <span className="rounded-full bg-[#059669] px-3 py-1 text-xs font-bold text-white">
-                  Live &amp; Ready
+                  {created.invoice.status === 'PAID' ? 'Settled on Devnet' : 'Live & Ready'}
                 </span>
                 <span className="font-mono text-xs text-[#526863]">{created.invoice.id}</span>
               </div>
@@ -287,6 +338,29 @@ export function CreateInvoiceView({ config, wallet, onCreated }) {
                     {Number(fiatAmount || 0).toLocaleString()} {fiatCode}
                   </span>
                 </div>
+                {liveFx?.settlement && (
+                  <>
+                    <div className="flex justify-between border-t border-[#DCE7E3] pt-1.5">
+                      <span className="text-[#526863]">Live USDC Settlement</span>
+                      <span className="font-mono font-bold text-[#0F1F1C] tabular-nums">
+                        ${liveFx.settlement.usdcAmount.toFixed(2)} USDC
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#526863]">Live SOL Equivalent</span>
+                      <span className="font-mono font-semibold text-[#0F1F1C] tabular-nums">
+                        ~{liveFx.settlement.solEquivalent} SOL
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#526863]">CoinGecko FX Rate</span>
+                      <span className="font-mono text-[11px] text-[#526863] tabular-nums">
+                        1 USDC = {liveFx.fiat.symbol}
+                        {liveFx.fx.fiatPerUsdc.toLocaleString()} {liveFx.fiat.code}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}

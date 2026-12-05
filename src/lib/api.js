@@ -15,6 +15,13 @@ async function apiJson(path, options = {}) {
 
 export const talvoApi = {
   getConfig: () => apiJson('/api/config'),
+  getFxPreview: ({ fiatAmount, fiatCode }) => {
+    const sp = new URLSearchParams({
+      fiatAmount: String(fiatAmount),
+      fiatCode: String(fiatCode || 'NGN'),
+    });
+    return apiJson(`/api/fx-preview?${sp.toString()}`);
+  },
   listInvoices: () => apiJson('/api/invoices'),
   getInvoice: (id) => apiJson(`/api/invoices/${encodeURIComponent(id)}`),
   createInvoice: (payload) => apiJson('/api/invoices', { method: 'POST', body: JSON.stringify(payload) }),

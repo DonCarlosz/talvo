@@ -169,6 +169,19 @@ app.post('/api/invoices', createInvoiceLimiter, async (req, res) => {
   }
 });
 
+// --- Multi-Fiat FX Live Preview (for Create Link real-time rate display) ---
+
+app.get('/api/fx-preview', async (req, res) => {
+  try {
+    const fiatAmount = Number(req.query.fiatAmount);
+    const fiatCode = String(req.query.fiatCode || 'NGN').toUpperCase();
+    const fx = await convertFiatToUsdc(cg, fiatAmount, fiatCode, { appName: 'Talvo' });
+    res.json(fx);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // --- Multi-Fiat Pay-With-Any-Token Quote + Safety Shield ---
 
 app.get('/api/checkout/quote', async (req, res) => {

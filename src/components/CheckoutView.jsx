@@ -38,7 +38,9 @@ export function CheckoutView({
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState('');
   const [copiedBlink, setCopiedBlink] = useState(false);
+  const [pricePulse, setPricePulse] = useState('');
   const quoteReqIdRef = useRef(0);
+  const prevPriceRef = useRef(null);
 
   useEffect(() => {
     if (!activeInvoiceId) return;
@@ -65,11 +67,29 @@ export function CheckoutView({
       setLoadingQuote(true);
       setError('');
       setPayError('');
+      prevPriceRef.current = null;
     }
     try {
-      const data = await talvoApi.getCheckoutQuote({ invoiceId: activeInvoiceId, payMint: mint });
+      const [data, freshBundle] = await Promise.all([
+        talvoApi.getCheckoutQuote({ invoiceId: activeInvoiceId, payMint: mint }),
+        silent ? talvoApi.getInvoice(activeInvoiceId).catch(() => null) : Promise.resolve(null),
+      ]);
       if (reqId !== quoteReqIdRef.current) return false;
+
+      const nextPrice = data?.safety?.market?.priceUsd;
+      if (silent && prevPriceRef.current != null && nextPrice != null && nextPrice !== prevPriceRef.current) {
+        setPricePulse(nextPrice > prevPriceRef.current ? 'up' : 'down');
+        setTimeout(() => setPricePulse(''), 1400);
+      }
+      if (nextPrice != null) prevPriceRef.current = nextPrice;
+
       setQuoteData(data);
+      if (freshBundle) {
+        setInvoiceBundle(freshBundle);
+        if (freshBundle.invoice?.status === 'PAID' && inv?.status !== 'PAID') {
+          onInvoicePaid?.(freshBundle.invoice);
+        }
+      }
       if (!silent) livePoll.markUpdated();
       return true;
     } catch (err) {
@@ -84,7 +104,7 @@ export function CheckoutView({
   }
 
   const livePoll = useLivePolling(() => loadQuote(selectedMint, { silent: true }), {
-    intervalMs: 20_000,
+    intervalMs: 15_000,
     enabled: Boolean(activeInvoiceId && selectedMint && !paying && inv?.status !== 'PAID'),
   });
 
@@ -200,7 +220,7 @@ export function CheckoutView({
         </div>
         <LivePulseBar
           label="Live FX & Quote"
-          intervalSec={20}
+          intervalSec={15}
           isSyncing={livePoll.isSyncing}
           paused={livePoll.paused}
           secondsAgo={livePoll.secondsAgo}
@@ -438,11 +458,40 @@ export function CheckoutView({
                     <div className="mt-3 space-y-2.5 text-sm">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-[#526863]">You pay</span>
-                        <span className="font-mono text-lg font-extrabold text-[#0F1F1C] tabular-nums">
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 font-mono text-lg font-extrabold tabular-nums transition-colors duration-500 ${
+                            pricePulse === 'up'
+                              ? 'bg-emerald-100 text-[#047857]'
+                              : pricePulse === 'down'
+                                ? 'bg-rose-100 text-[#BE123C]'
+                                : 'text-[#0F1F1C]'
+                          }`}
+                        >
                           {quoteData.payAmount?.amount?.toLocaleString(undefined, { maximumFractionDigits: 6 })}{' '}
                           {quoteData.payAmount?.symbol}
                         </span>
                       </div>
+                      {quoteData.safety?.market?.priceUsd > 0 && (
+                        <div className="flex items-center justify-between text-xs text-[#526863]">
+                          <span>Live {quoteData.payAmount?.symbol} price</span>
+                          <span className="font-mono font-medium text-[#0F1F1C] tabular-nums">
+                            $
+                            {quoteData.safety.market.priceUsd < 0.01
+                              ? quoteData.safety.market.priceUsd.toFixed(7)
+                              : quoteData.safety.market.priceUsd.toFixed(4)}{' '}
+                            <span
+                              className={
+                                quoteData.safety.market.priceChange24hPct >= 0
+                                  ? 'text-[#059669]'
+                                  : 'text-[#E11D48]'
+                              }
+                            >
+                              ({quoteData.safety.market.priceChange24hPct >= 0 ? '+' : ''}
+                              {quoteData.safety.market.priceChange24hPct}%)
+                            </span>
+                          </span>
+                        </div>
+                      )}
                       <div className="flex items-center justify-between text-xs text-[#526863]">
                         <span>CoinGecko FX rate</span>
                         <span className="font-mono font-medium text-[#0F1F1C] tabular-nums">
