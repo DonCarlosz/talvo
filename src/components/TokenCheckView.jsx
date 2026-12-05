@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Flame, Loader2, Search, TrendingDown, TrendingUp } from 'lucide-react';
 import { talvoApi } from '../lib/api.js';
+import { useLivePolling } from '../lib/useLivePolling.js';
+import { LivePulseBar } from './LivePulseBar.jsx';
 import { SafetyShieldCard } from './SafetyShieldCard.jsx';
 import { CoinGeckoAttribution } from './CoinGeckoAttribution.jsx';
 
@@ -39,34 +41,54 @@ function Sparkline({ points }) {
 }
 
 export function TokenCheckView({ initialMint = '' }) {
-  const [mintInput, setMintInput] = useState(
-    initialMint || 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
-  );
+  const defaultMint = initialMint || 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
+  const [mintInput, setMintInput] = useState(defaultMint);
+  const [inspectedMint, setInspectedMint] = useState(defaultMint);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadingRisky, setLoadingRisky] = useState(false);
   const [error, setError] = useState('');
+  const reqIdRef = useRef(0);
 
-  async function inspect(mint) {
+  async function inspect(mint, { silent = false } = {}) {
     const clean = String(mint || '').trim();
     if (clean.length < 32) {
-      setError('Paste a valid Solana token mint address.');
-      return;
+      if (!silent) setError('Paste a valid Solana token mint address.');
+      return false;
     }
-    setLoading(true);
-    setError('');
+    const reqId = ++reqIdRef.current;
+    if (!silent) {
+      setLoading(true);
+      setError('');
+      setInspectedMint(clean);
+    }
     try {
       const data = await talvoApi.checkToken(clean);
+      if (reqId !== reqIdRef.current) return false;
       setResult(data);
+      if (!silent) livePoll.markUpdated();
+      return true;
     } catch (err) {
-      setError(err.message);
+      if (reqId !== reqIdRef.current) return false;
+      if (!silent) setError(err.message);
+      return false;
     } finally {
-      setLoading(false);
+      if (!silent && reqId === reqIdRef.current) {
+        setLoading(false);
+      }
     }
   }
 
+  const livePoll = useLivePolling(() => inspect(inspectedMint, { silent: true }), {
+    intervalMs: 25_000,
+    enabled: Boolean(inspectedMint && !loading),
+  });
+
   useEffect(() => {
-    inspect(initialMint || 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263');
+    const target = initialMint || 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
+    setMintInput(target);
+    inspect(target, { silent: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialMint]);
 
   async function handleCheckFreshRisky() {
@@ -106,15 +128,26 @@ export function TokenCheckView({ initialMint = '' }) {
               liquidity, LP-stripped whale share, RWA verification, and recent trade pressure.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleCheckFreshRisky}
-            disabled={loadingRisky}
-            className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E11D48] hover:bg-rose-100 cursor-pointer"
-          >
-            {loadingRisky ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Flame className="h-3.5 w-3.5" />}
-            Test Live New Thin Pool
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <LivePulseBar
+              label="Live Token Feed"
+              intervalSec={25}
+              isSyncing={livePoll.isSyncing}
+              paused={livePoll.paused}
+              secondsAgo={livePoll.secondsAgo}
+              onTogglePause={livePoll.togglePaused}
+              onRefreshNow={livePoll.triggerSync}
+            />
+            <button
+              type="button"
+              onClick={handleCheckFreshRisky}
+              disabled={loadingRisky}
+              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E11D48] hover:bg-rose-100 cursor-pointer"
+            >
+              {loadingRisky ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Flame className="h-3.5 w-3.5" />}
+              Test Live New Thin Pool
+            </button>
+          </div>
         </div>
 
         <form

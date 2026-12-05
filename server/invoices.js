@@ -1,8 +1,10 @@
 import crypto from 'node:crypto';
 import { PublicKey } from '@solana/web3.js';
-import { SUPPORTED_FIAT_CURRENCIES } from './qelvo/index.js';
+import { SUPPORTED_FIAT_CURRENCIES, sanitizeText } from './qelvo/index.js';
 
 const SUPPORTED_FIAT_SET = new Set(SUPPORTED_FIAT_CURRENCIES.map((c) => c.code));
+const PRESET_INVOICE_IDS = new Set(['lagos-brand-kit', 'london-coffee', 'berlin-design']);
+const MAX_STORED_INVOICES = 150;
 
 // Default verified Solana Devnet demo merchant address (can be overridden by any merchant wallet)
 export const DEMO_MERCHANT_WALLET = 'vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg';
@@ -74,8 +76,8 @@ export function createInvoice({
   strictSafety = true,
 }) {
   const amount = Number(fiatAmount);
-  if (!Number.isFinite(amount) || amount <= 0) {
-    throw new Error('Invoice amount must be a positive number.');
+  if (!Number.isFinite(amount) || amount < 0.01 || amount > 100_000_000) {
+    throw new Error('Invoice amount must be between 0.01 and 100,000,000.');
   }
   const cleanWallet = String(merchantWallet || DEMO_MERCHANT_WALLET).trim();
   try {
@@ -90,18 +92,32 @@ export function createInvoice({
     throw new Error(`Unsupported fiat currency: ${normalizedFiat}. Supported: ${[...SUPPORTED_FIAT_SET].join(', ')}`);
   }
 
-  const slug = String(merchantName || 'talvo')
+  const cleanMerchant = sanitizeText(merchantName || 'Talvo Merchant', 60) || 'Talvo Merchant';
+  const cleanCity = sanitizeText(merchantCity || 'Global', 40) || 'Global';
+  const cleanTitle = sanitizeText(itemTitle || 'Payment Request', 80) || 'Payment Request';
+
+  const slug = cleanMerchant
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 14);
   const id = `${slug || 'inv'}-${crypto.randomBytes(3).toString('hex')}`;
 
+  // Bound in-memory invoice map (preserving the 3 seeded showcase invoices)
+  if (invoices.size >= MAX_STORED_INVOICES) {
+    for (const existingId of invoices.keys()) {
+      if (!PRESET_INVOICE_IDS.has(existingId)) {
+        invoices.delete(existingId);
+        break;
+      }
+    }
+  }
+
   const inv = {
     id,
-    merchantName: String(merchantName || 'Talvo Merchant').trim().slice(0, 60),
-    merchantCity: String(merchantCity || 'Global').trim().slice(0, 40),
-    itemTitle: String(itemTitle || 'Payment Request').trim().slice(0, 80),
+    merchantName: cleanMerchant,
+    merchantCity: cleanCity,
+    itemTitle: cleanTitle,
     fiatAmount: Number(amount.toFixed(2)),
     fiatCode: normalizedFiat,
     merchantWallet: cleanWallet,

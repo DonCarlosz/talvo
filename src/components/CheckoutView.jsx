@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { talvoApi } from '../lib/api.js';
 import { shortAddress, signAndSendPreparedTx } from '../lib/wallet.js';
+import { useLivePolling } from '../lib/useLivePolling.js';
+import { LivePulseBar } from './LivePulseBar.jsx';
 import { SafetyShieldCard } from './SafetyShieldCard.jsx';
 import { CoinGeckoAttribution } from './CoinGeckoAttribution.jsx';
 
@@ -36,6 +38,7 @@ export function CheckoutView({
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState('');
   const [copiedBlink, setCopiedBlink] = useState(false);
+  const quoteReqIdRef = useRef(0);
 
   useEffect(() => {
     if (!activeInvoiceId) return;
@@ -53,23 +56,41 @@ export function CheckoutView({
     };
   }, [activeInvoiceId]);
 
-  async function loadQuote(mint = selectedMint) {
-    if (!activeInvoiceId || !mint) return;
-    setLoadingQuote(true);
-    setError('');
-    setPayError('');
+  const inv = invoiceBundle?.invoice;
+
+  async function loadQuote(mint = selectedMint, { silent = false } = {}) {
+    if (!activeInvoiceId || !mint) return false;
+    const reqId = ++quoteReqIdRef.current;
+    if (!silent) {
+      setLoadingQuote(true);
+      setError('');
+      setPayError('');
+    }
     try {
       const data = await talvoApi.getCheckoutQuote({ invoiceId: activeInvoiceId, payMint: mint });
+      if (reqId !== quoteReqIdRef.current) return false;
       setQuoteData(data);
+      if (!silent) livePoll.markUpdated();
+      return true;
     } catch (err) {
-      setError(err.message);
+      if (reqId !== quoteReqIdRef.current) return false;
+      if (!silent) setError(err.message);
+      return false;
     } finally {
-      setLoadingQuote(false);
+      if (!silent && reqId === quoteReqIdRef.current) {
+        setLoadingQuote(false);
+      }
     }
   }
 
+  const livePoll = useLivePolling(() => loadQuote(selectedMint, { silent: true }), {
+    intervalMs: 20_000,
+    enabled: Boolean(activeInvoiceId && selectedMint && !paying && inv?.status !== 'PAID'),
+  });
+
   useEffect(() => {
-    loadQuote(selectedMint);
+    loadQuote(selectedMint, { silent: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeInvoiceId, selectedMint]);
 
   async function handleTestRiskyPool() {
@@ -147,12 +168,11 @@ export function CheckoutView({
     setTimeout(() => setCopiedBlink(false), 1800);
   }
 
-  const inv = invoiceBundle?.invoice;
   const popularTokens = config?.popularTokens || [];
 
   return (
     <div className="space-y-6">
-      {/* Live Invoice Switcher Bar */}
+      {/* Live Invoice Switcher Bar + Async Live Price Pulse */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-[#526863]">Live invoices:</span>
@@ -178,6 +198,15 @@ export function CheckoutView({
             );
           })}
         </div>
+        <LivePulseBar
+          label="Live FX & Quote"
+          intervalSec={20}
+          isSyncing={livePoll.isSyncing}
+          paused={livePoll.paused}
+          secondsAgo={livePoll.secondsAgo}
+          onTogglePause={livePoll.togglePaused}
+          onRefreshNow={livePoll.triggerSync}
+        />
       </div>
 
       {/* Spacious 2-Column Desktop Checkout Grid */}

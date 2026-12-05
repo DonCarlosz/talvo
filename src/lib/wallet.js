@@ -1,4 +1,6 @@
-import { Transaction } from '@solana/web3.js';
+import { Connection, Transaction } from '@solana/web3.js';
+
+const DEVNET_RPC = 'https://api.devnet.solana.com';
 
 function base64ToUint8Array(base64) {
   const binary = atob(base64);
@@ -65,7 +67,13 @@ export async function signAndSendPreparedTx(provider, transactionBase64) {
     return typeof res === 'string' ? res : res.signature;
   }
 
-  throw new Error('Connected wallet does not support signAndSendTransaction.');
+  if (typeof provider.signTransaction === 'function') {
+    const signed = await provider.signTransaction(tx);
+    const connection = new Connection(DEVNET_RPC, 'confirmed');
+    return connection.sendRawTransaction(signed.serialize());
+  }
+
+  throw new Error('Connected wallet does not support signAndSendTransaction or signTransaction.');
 }
 
 export function shortAddress(addr) {

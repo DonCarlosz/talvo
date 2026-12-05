@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, Check, Copy, ExternalLink, Loader2, QrCode, Shield, Sparkles } from 'lucide-react';
 import { talvoApi } from '../lib/api.js';
 import { CoinGeckoAttribution } from './CoinGeckoAttribution.jsx';
+
+const DEFAULT_DEMO_WALLET = 'vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg';
 
 export function CreateInvoiceView({ config, wallet, onCreated }) {
   const [merchantName, setMerchantName] = useState('Adaora Studio');
@@ -10,13 +12,19 @@ export function CreateInvoiceView({ config, wallet, onCreated }) {
   const [fiatCode, setFiatCode] = useState('NGN');
   const [fiatAmount, setFiatAmount] = useState('120000');
   const [merchantWallet, setMerchantWallet] = useState(
-    wallet?.publicKey || 'vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg'
+    wallet?.publicKey || DEFAULT_DEMO_WALLET
   );
   const [strictSafety, setStrictSafety] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [created, setCreated] = useState(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
+
+  useEffect(() => {
+    if (wallet?.publicKey && merchantWallet === DEFAULT_DEMO_WALLET) {
+      setMerchantWallet(wallet.publicKey);
+    }
+  }, [wallet?.publicKey, merchantWallet]);
 
   const currencies = config?.currencies || [];
 

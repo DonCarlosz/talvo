@@ -12,11 +12,17 @@ import {
   CoinGeckoClient,
   RwaMintIndex,
   analyzeTokenSafety,
+  apiErrorHandler,
+  apiNotFoundHandler,
+  assertValidSolanaAddress,
   buildSiblingLinks,
   convertFiatToUsdc,
+  createRateLimiter,
   getComputedFieldDisclaimer,
   loadLocalEnv,
   quoteMerchantPayment,
+  sanitizeText,
+  securityHeaders,
 } from './qelvo/index.js';
 import { createInvoice, getInvoice, listInvoices, markInvoicePaid } from './invoices.js';
 import { buildDevnetSettlementTx, buildSolanaPayUri, generateQrDataUrl, verifyDevnetSignature } from './solanaTx.js';
@@ -59,8 +65,13 @@ app.options(['/actions.json', '/api/actions/pay/:id'], (_req, res) => {
   res.set(ACTIONS_HEADERS).status(204).end();
 });
 
+app.use(securityHeaders());
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
+
+const apiLimiter = createRateLimiter({ windowMs: 60_000, max: 120, label: 'Talvo API' });
+const createInvoiceLimiter = createRateLimiter({ windowMs: 60_000, max: 20, label: 'Invoice creation' });
+app.use('/api', apiLimiter);
 
 function getPublicBase(req) {
   if (process.env.PUBLIC_BASE_URL) return process.env.PUBLIC_BASE_URL.replace(/\/+$/, '');
@@ -131,7 +142,7 @@ app.get('/api/invoices/:id', async (req, res) => {
   }
 });
 
-app.post('/api/invoices', async (req, res) => {
+app.post('/api/invoices', createInvoiceLimiter, async (req, res) => {
   try {
     const inv = createInvoice(req.body || {});
     const fx = await convertFiatToUsdc(cg, inv.fiatAmount, inv.fiatCode, { appName: 'Talvo' });
@@ -175,7 +186,7 @@ app.get('/api/checkout/quote', async (req, res) => {
       strictMerchantMode = invoice.strictSafety;
     }
 
-    const payTokenMint = String(req.query.payMint || WRAPPED_SOL_MINT).trim();
+    const payTokenMint = assertValidSolanaAddress(req.query.payMint || WRAPPED_SOL_MINT, 'payMint');
     const result = await quoteMerchantPayment(cg, rwaIndex, {
       fiatAmount,
       fiatCode,
@@ -210,7 +221,7 @@ app.get('/api/checkout/quote', async (req, res) => {
 
 app.get('/api/token-check/:mint', async (req, res) => {
   try {
-    const mint = String(req.params.mint || '').trim();
+    const mint = assertValidSolanaAddress(req.params.mint, 'token mint');
     const [safety, ohlcvRes] = await Promise.allSettled([
       analyzeTokenSafety(cg, rwaIndex, mint, { appName: 'Talvo' }),
       cg.getTokenOhlcv(mint, { timeframe: 'hour', aggregate: 4, limit: 42 }),
@@ -273,21 +284,34 @@ app.get('/api/fresh-risky-sample', async (_req, res) => {
 
 app.post('/api/settlement/prepare', async (req, res) => {
   try {
-    const { invoiceId, payerAddress, paySymbol = 'SOL', fiatDisplay = '', solEquivalent = 0.005 } = req.body || {};
+    const { invoiceId, payerAddress, paySymbol = 'SOL' } = req.body || {};
     const inv = getInvoice(invoiceId);
     if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
-    if (!payerAddress) return res.status(400).json({ error: 'payerAddress is required.' });
+    if (inv.status === 'PAID') return res.status(409).json({ error: 'Invoice has already been settled on Devnet.' });
+    const cleanPayer = assertValidSolanaAddress(payerAddress, 'payerAddress');
+    const cleanSymbol = sanitizeText(paySymbol, 16).toUpperCase() || 'SOL';
+
+    // Always recompute live FX server-side so clients cannot spoof a lower SOL settlement amount
+    const fx = await convertFiatToUsdc(cg, inv.fiatAmount, inv.fiatCode, { appName: 'Talvo' });
+    const serverFiatDisplay = `${fx.fiat.symbol}${inv.fiatAmount.toLocaleString()} ${inv.fiatCode}`;
 
     const prepared = await buildDevnetSettlementTx({
-      payerAddress,
+      payerAddress: cleanPayer,
       merchantAddress: inv.merchantWallet,
-      solEquivalent,
+      solEquivalent: fx.settlement.solEquivalent,
       invoiceId: inv.id,
-      fiatDisplay: fiatDisplay || `${inv.fiatAmount} ${inv.fiatCode}`,
-      paySymbol,
+      fiatDisplay: serverFiatDisplay,
+      paySymbol: cleanSymbol,
     });
 
-    res.json(prepared);
+    res.json({
+      ...prepared,
+      serverVerifiedFx: {
+        fiatDisplay: serverFiatDisplay,
+        usdcAmount: fx.settlement.usdcAmount,
+        solEquivalent: fx.settlement.solEquivalent,
+      },
+    });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -295,27 +319,32 @@ app.post('/api/settlement/prepare', async (req, res) => {
 
 app.post('/api/settlement/confirm', async (req, res) => {
   try {
-    const { invoiceId, signature, payerAddress, paySymbol, payAmount, usdcSettled, fiatDisplay, demoMode = false } =
-      req.body || {};
+    const { invoiceId, signature, payerAddress, paySymbol, payAmount, usdcSettled, fiatDisplay } = req.body || {};
     const inv = getInvoice(invoiceId);
     if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
+    if (inv.status === 'PAID') return res.status(409).json({ error: 'Invoice is already settled.' });
 
-    const verification = signature && !demoMode
-      ? await verifyDevnetSignature(signature)
-      : {
-          verified: false,
-          confirmationStatus: 'devnet_quote_preview',
-          explorerUrl: signature ? `https://solscan.io/tx/${signature}?cluster=devnet` : null,
-        };
+    const cleanSig = String(signature || '').trim();
+    if (!cleanSig) {
+      return res.status(400).json({ error: 'A verified Solana Devnet transaction signature is required.' });
+    }
+
+    const verification = await verifyDevnetSignature(cleanSig);
+    if (!verification.verified) {
+      return res.status(400).json({
+        error: `Transaction signature could not be verified on Solana Devnet (${verification.confirmationStatus}). Invoice remains OPEN.`,
+        verification,
+      });
+    }
 
     const updated = markInvoicePaid(invoiceId, {
-      signature: signature || null,
-      payerAddress: payerAddress || 'Anonymous Payer',
-      paySymbol,
-      payAmount,
-      usdcSettled,
-      fiatDisplay,
-      demoMode,
+      signature: cleanSig,
+      payerAddress: payerAddress ? assertValidSolanaAddress(payerAddress, 'payerAddress') : 'Verified Devnet Payer',
+      paySymbol: sanitizeText(paySymbol || 'SOL', 16).toUpperCase(),
+      payAmount: Number.isFinite(Number(payAmount)) && Number(payAmount) > 0 ? Number(payAmount) : null,
+      usdcSettled: Number.isFinite(Number(usdcSettled)) && Number(usdcSettled) > 0 ? Number(usdcSettled) : null,
+      fiatDisplay: sanitizeText(fiatDisplay || `${inv.fiatAmount} ${inv.fiatCode}`, 48),
+      demoMode: false,
       verification,
     });
 
@@ -372,12 +401,12 @@ app.post('/api/actions/pay/:id', async (req, res) => {
   try {
     const inv = getInvoice(req.params.id);
     if (!inv) return res.set(ACTIONS_HEADERS).status(404).json({ message: 'Invoice not found' });
+    if (inv.status === 'PAID') return res.set(ACTIONS_HEADERS).status(409).json({ message: 'Invoice already paid' });
 
-    const account = req.body?.account;
-    if (!account) return res.set(ACTIONS_HEADERS).status(400).json({ message: 'Missing payer account public key' });
+    const account = assertValidSolanaAddress(req.body?.account, 'payer account public key');
 
     const fx = await convertFiatToUsdc(cg, inv.fiatAmount, inv.fiatCode, { appName: 'Talvo' });
-    const paySymbol = String(req.query.symbol || 'SOL').toUpperCase();
+    const paySymbol = sanitizeText(req.query.symbol || 'SOL', 16).toUpperCase() || 'SOL';
 
     const prepared = await buildDevnetSettlementTx({
       payerAddress: account,
@@ -406,6 +435,9 @@ if (fs.existsSync(distDir)) {
     res.sendFile(path.join(distDir, 'index.html'));
   });
 }
+
+app.use(apiNotFoundHandler);
+app.use(apiErrorHandler);
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   app.listen(PORT, () => {

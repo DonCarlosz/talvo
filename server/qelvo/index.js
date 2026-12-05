@@ -6,3 +6,4 @@ export { RwaMintIndex } from './rwaIndex.js';
 export { analyzeTokenSafety } from './safetyEngine.js';
 export { convertFiatToUsdc, verifySwapQuote, quoteMerchantPayment } from './quoteVerifier.js';
 export { encodeEvidenceBrief, decodeEvidenceBrief, buildSiblingLinks } from './handoff.js';
+export { sanitizeText, securityHeaders, createRateLimiter, apiNotFoundHandler, apiErrorHandler } from './httpSecurity.js';

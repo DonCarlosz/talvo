@@ -59,7 +59,9 @@ export async function buildDevnetSettlementTx({
 
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
 
-  const memoText = `TALVO|inv:${invoiceId}|fiat:${fiatDisplay}|pay:${paySymbol}|settle:USDC`;
+  const cleanMemo = `TALVO|inv:${String(invoiceId).slice(0, 32)}|fiat:${String(fiatDisplay).slice(0, 32)}|pay:${String(paySymbol).slice(0, 16)}|settle:USDC`
+    .replace(/[\u0000-\u001F\u007F]/g, '');
+  const memoText = cleanMemo;
   const memoIx = new TransactionInstruction({
     keys: [{ pubkey: payer, isSigner: true, isWritable: false }],
     programId: MEMO_PROGRAM_ID,
@@ -91,23 +93,49 @@ export async function buildDevnetSettlementTx({
   };
 }
 
+const SOLANA_SIG_REGEX = /^[1-9A-HJ-NP-Za-km-z]{64,96}$/;
+
 export async function verifyDevnetSignature(signature) {
+  const cleanSig = String(signature || '').trim();
+  if (!SOLANA_SIG_REGEX.test(cleanSig)) {
+    return {
+      verified: false,
+      confirmationStatus: 'invalid_signature_format',
+      slot: null,
+      explorerUrl: null,
+    };
+  }
+
   try {
     const connection = getSolanaConnection();
-    const status = await connection.getSignatureStatus(signature, { searchTransactionHistory: true });
-    const confirmed = Boolean(status?.value && !status.value.err);
+    // Poll briefly so freshly submitted Devnet transactions have time to propagate
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const status = await connection.getSignatureStatus(cleanSig, { searchTransactionHistory: true });
+      if (status?.value) {
+        const confirmed = !status.value.err;
+        return {
+          verified: confirmed,
+          confirmationStatus: status.value.confirmationStatus || (confirmed ? 'confirmed' : 'failed'),
+          slot: status.value.slot || null,
+          explorerUrl: `https://solscan.io/tx/${cleanSig}?cluster=devnet`,
+        };
+      }
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+      }
+    }
     return {
-      verified: confirmed,
-      confirmationStatus: status?.value?.confirmationStatus || 'unknown',
-      slot: status?.value?.slot || null,
-      explorerUrl: `https://solscan.io/tx/${signature}?cluster=devnet`,
+      verified: false,
+      confirmationStatus: 'not_found_on_devnet',
+      slot: null,
+      explorerUrl: `https://solscan.io/tx/${cleanSig}?cluster=devnet`,
     };
   } catch (err) {
     return {
       verified: false,
       confirmationStatus: 'rpc_check_failed',
       error: err.message,
-      explorerUrl: `https://solscan.io/tx/${signature}?cluster=devnet`,
+      explorerUrl: `https://solscan.io/tx/${cleanSig}?cluster=devnet`,
     };
   }
 }
