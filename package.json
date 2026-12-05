@@ -31,5 +31,8 @@
   "overrides": {
     "rollup": "$rollup"
   },
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "license": "MIT"
 }

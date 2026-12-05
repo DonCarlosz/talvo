@@ -5,12 +5,21 @@ services:
     plan: free
     buildCommand: npm install && npm run build
     startCommand: npm start
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PORT
+        value: 10000
       - key: COINGECKO_API_KEY
         sync: false
       - key: COINGECKO_API_BASE_URL
         value: https://pro-api.coingecko.com/api/v3
       - key: SOLANA_RPC_URL
         value: https://api.devnet.solana.com
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: NCHEDO_PUBLIC_URL
+        sync: false
+      - key: EFUA_PUBLIC_URL
+        sync: false

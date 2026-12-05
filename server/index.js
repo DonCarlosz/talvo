@@ -49,6 +49,7 @@ const POPULAR_PAY_TOKENS = [
 ];
 
 export const app = express();
+app.set('trust proxy', 1);
 
 // Standard Solana Actions / Blinks headers: register OPTIONS preflight BEFORE global cors()
 // so Blink clients always receive X-Action-Version and X-Blockchain-Ids on preflight!
