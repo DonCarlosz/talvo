@@ -1,0 +1,414 @@
+import express from 'express';
+import cors from 'cors';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  COINGECKO_ATTRIBUTION,
+  SUPPORTED_FIAT_CURRENCIES,
+  USDC_MINT,
+  WRAPPED_SOL_MINT,
+  CoinGeckoClient,
+  RwaMintIndex,
+  analyzeTokenSafety,
+  buildSiblingLinks,
+  convertFiatToUsdc,
+  getComputedFieldDisclaimer,
+  loadLocalEnv,
+  quoteMerchantPayment,
+} from './qelvo/index.js';
+import { createInvoice, getInvoice, listInvoices, markInvoicePaid } from './invoices.js';
+import { buildDevnetSettlementTx, buildSolanaPayUri, generateQrDataUrl, verifyDevnetSignature } from './solanaTx.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, '..');
+
+// Load local repo .env first; in monorepo dev fallback to parent Coingeko/.env (never bundled in frontend!)
+loadLocalEnv(path.join(repoRoot, '.env'));
+loadLocalEnv(path.resolve(repoRoot, '../.env'));
+
+const PORT = Number(process.env.PORT || 4001);
+const cg = new CoinGeckoClient();
+const rwaIndex = new RwaMintIndex(cg);
+
+// Popular curated Solana pay tokens for 1-click consumer selection (plus ANY of 51M+ mints via paste!)
+const POPULAR_PAY_TOKENS = [
+  { symbol: 'SOL', name: 'Solana', mint: WRAPPED_SOL_MINT, badge: 'Native' },
+  { symbol: 'USDC', name: 'USD Coin', mint: USDC_MINT, badge: 'Stablecoin' },
+  { symbol: 'BONK', name: 'Bonk', mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', badge: 'Community' },
+  { symbol: 'JUP', name: 'Jupiter', mint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', badge: 'DeFi' },
+  { symbol: 'WIF', name: 'dogwifhat', mint: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm', badge: 'Meme' },
+  { symbol: 'NVDAx', name: 'NVIDIA xStock', mint: 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh', badge: 'Tokenized Stock' },
+];
+
+export const app = express();
+
+// Standard Solana Actions / Blinks headers — register OPTIONS preflight BEFORE global cors()
+// so Blink clients always receive X-Action-Version and X-Blockchain-Ids on preflight!
+const ACTIONS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET,POST,PUT,OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, Content-Encoding, Accept-Encoding',
+  'Access-Control-Expose-Headers': 'X-Action-Version, X-Blockchain-Ids',
+  'X-Action-Version': '2.1.3',
+  'X-Blockchain-Ids': 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1', // Solana Devnet CAIP-2
+};
+
+app.options(['/actions.json', '/api/actions/pay/:id'], (_req, res) => {
+  res.set(ACTIONS_HEADERS).status(204).end();
+});
+
+app.use(cors());
+app.use(express.json());
+
+function getPublicBase(req) {
+  if (process.env.PUBLIC_BASE_URL) return process.env.PUBLIC_BASE_URL.replace(/\/+$/, '');
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  return `${proto}://${req.get('host')}`;
+}
+
+// --- Health & Config ---
+
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    app: 'Talvo',
+    track: 'Consumer Apps',
+    attribution: COINGECKO_ATTRIBUTION,
+    disclaimer: getComputedFieldDisclaimer('Talvo'),
+    stats: cg.getStats(),
+  });
+});
+
+app.get('/api/config', async (_req, res) => {
+  try {
+    // Warm RWA index in background without delaying config response
+    rwaIndex.ensureLoaded().catch(() => {});
+    res.json({
+      currencies: SUPPORTED_FIAT_CURRENCIES,
+      popularTokens: POPULAR_PAY_TOKENS,
+      attribution: COINGECKO_ATTRIBUTION,
+      disclaimer: getComputedFieldDisclaimer('Talvo'),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- Invoices ---
+
+app.get('/api/invoices', (_req, res) => {
+  res.json({ invoices: listInvoices() });
+});
+
+app.get('/api/invoices/:id', async (req, res) => {
+  try {
+    const inv = getInvoice(req.params.id);
+    if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
+
+    const fx = await convertFiatToUsdc(cg, inv.fiatAmount, inv.fiatCode, { appName: 'Talvo' });
+    const solanaPayUri = buildSolanaPayUri({
+      recipient: inv.merchantWallet,
+      solAmount: fx.settlement.solEquivalent,
+      label: inv.merchantName,
+      message: `${inv.itemTitle} (${fx.fiat.symbol}${inv.fiatAmount})`,
+      memo: `TALVO-${inv.id}`,
+    });
+    const qrDataUrl = await generateQrDataUrl(solanaPayUri);
+    const baseUrl = getPublicBase(req);
+
+    res.json({
+      invoice: inv,
+      fx,
+      solanaPayUri,
+      qrDataUrl,
+      blinkActionUrl: `${baseUrl}/api/actions/pay/${inv.id}`,
+      dialToBlinkUrl: `https://dial.to/?action=solana-action:${encodeURIComponent(`${baseUrl}/api/actions/pay/${inv.id}`)}`,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/invoices', async (req, res) => {
+  try {
+    const inv = createInvoice(req.body || {});
+    const fx = await convertFiatToUsdc(cg, inv.fiatAmount, inv.fiatCode, { appName: 'Talvo' });
+    const solanaPayUri = buildSolanaPayUri({
+      recipient: inv.merchantWallet,
+      solAmount: fx.settlement.solEquivalent,
+      label: inv.merchantName,
+      message: `${inv.itemTitle} (${fx.fiat.symbol}${inv.fiatAmount})`,
+      memo: `TALVO-${inv.id}`,
+    });
+    const qrDataUrl = await generateQrDataUrl(solanaPayUri);
+    const baseUrl = getPublicBase(req);
+
+    res.status(201).json({
+      invoice: inv,
+      fx,
+      solanaPayUri,
+      qrDataUrl,
+      blinkActionUrl: `${baseUrl}/api/actions/pay/${inv.id}`,
+      dialToBlinkUrl: `https://dial.to/?action=solana-action:${encodeURIComponent(`${baseUrl}/api/actions/pay/${inv.id}`)}`,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// --- Multi-Fiat Pay-With-Any-Token Quote + Safety Shield ---
+
+app.get('/api/checkout/quote', async (req, res) => {
+  try {
+    let fiatAmount = Number(req.query.fiatAmount);
+    let fiatCode = String(req.query.fiatCode || 'NGN').toUpperCase();
+    let strictMerchantMode = req.query.strict !== 'false';
+    let invoice = null;
+
+    if (req.query.invoiceId) {
+      invoice = getInvoice(String(req.query.invoiceId));
+      if (!invoice) return res.status(404).json({ error: 'Invoice not found.' });
+      fiatAmount = invoice.fiatAmount;
+      fiatCode = invoice.fiatCode;
+      strictMerchantMode = invoice.strictSafety;
+    }
+
+    const payTokenMint = String(req.query.payMint || WRAPPED_SOL_MINT).trim();
+    const result = await quoteMerchantPayment(cg, rwaIndex, {
+      fiatAmount,
+      fiatCode,
+      payTokenMint,
+      strictMerchantMode,
+    });
+
+    const siblingLinks = buildSiblingLinks({
+      mint: payTokenMint,
+      source: 'talvo',
+      brief: {
+        title: `Talvo Checkout Safety Check: ${result.safety?.token?.symbol || 'Token'}`,
+        verdict: result.safety?.assessment?.verdict,
+        symbol: result.safety?.token?.symbol,
+        mint: payTokenMint,
+        headline: result.blockReason || result.safety?.assessment?.plainEnglishSummary?.[0] || 'Verified safe for checkout',
+        stats: [
+          { label: 'Liquidity', value: `$${(result.safety?.market?.totalReserveUsd || 0).toLocaleString()}` },
+          { label: 'Safety Score', value: `${result.safety?.assessment?.score ?? 0}/100` },
+          { label: 'Quote Divergence', value: `${result.quote?.divergencePct ?? 0}%` },
+        ],
+      },
+    });
+
+    res.json({ invoice, ...result, siblingLinks });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// --- Standalone 3-Second Pre-Pay Token Shield ---
+
+app.get('/api/token-check/:mint', async (req, res) => {
+  try {
+    const mint = String(req.params.mint || '').trim();
+    const [safety, ohlcvRes] = await Promise.allSettled([
+      analyzeTokenSafety(cg, rwaIndex, mint, { appName: 'Talvo' }),
+      cg.getTokenOhlcv(mint, { timeframe: 'hour', aggregate: 4, limit: 42 }),
+    ]);
+
+    if (safety.status !== 'fulfilled') {
+      return res.status(400).json({ error: safety.reason?.message || 'Unable to inspect token.' });
+    }
+
+    const rawCandles = ohlcvRes.status === 'fulfilled' ? ohlcvRes.value.data?.data?.attributes?.ohlcv_list || [] : [];
+    const sparkline = rawCandles
+      .slice()
+      .reverse()
+      .map((c) => ({ ts: c[0] * 1000, close: Number(c[4]) }));
+
+    const siblingLinks = buildSiblingLinks({
+      mint,
+      source: 'talvo',
+      brief: {
+        title: `${safety.value.token.symbol} Pre-Swap Shield`,
+        verdict: safety.value.assessment.verdict,
+        symbol: safety.value.token.symbol,
+        mint,
+        headline: safety.value.assessment.plainEnglishSummary[0] || '',
+        stats: [
+          { label: 'Liquidity', value: `$${safety.value.market.totalReserveUsd.toLocaleString()}` },
+          { label: 'Top 10 Non-LP', value: `${safety.value.security.top10ExclLpPct}%` },
+        ],
+      },
+    });
+
+    res.json({ ...safety.value, sparkline, siblingLinks });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Fetches a REAL live newly launched thin-liquidity Solana mint so judges can test the Red BLOCKED shield live!
+app.get('/api/fresh-risky-sample', async (_req, res) => {
+  try {
+    const newPoolsRes = await cg.getNewPools({ ttlMs: 30_000 });
+    const pools = newPoolsRes.data?.data || [];
+    const risky =
+      pools.find((p) => Number(p?.attributes?.reserve_in_usd || 0) < 9000) || pools[0];
+    if (!risky) return res.status(404).json({ error: 'No fresh Solana pools returned right now.' });
+    const baseId = risky?.relationships?.base_token?.data?.id || '';
+    const mint = baseId.startsWith('solana_') ? baseId.slice('solana_'.length) : baseId;
+    res.json({
+      mint,
+      poolName: risky.attributes?.name || 'New Solana Pool',
+      reserveUsd: Math.round(Number(risky.attributes?.reserve_in_usd || 0)),
+      createdAt: risky.attributes?.pool_created_at || null,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- Real Solana Devnet Settlement Prepare & Confirm ---
+
+app.post('/api/settlement/prepare', async (req, res) => {
+  try {
+    const { invoiceId, payerAddress, paySymbol = 'SOL', fiatDisplay = '', solEquivalent = 0.005 } = req.body || {};
+    const inv = getInvoice(invoiceId);
+    if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
+    if (!payerAddress) return res.status(400).json({ error: 'payerAddress is required.' });
+
+    const prepared = await buildDevnetSettlementTx({
+      payerAddress,
+      merchantAddress: inv.merchantWallet,
+      solEquivalent,
+      invoiceId: inv.id,
+      fiatDisplay: fiatDisplay || `${inv.fiatAmount} ${inv.fiatCode}`,
+      paySymbol,
+    });
+
+    res.json(prepared);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/settlement/confirm', async (req, res) => {
+  try {
+    const { invoiceId, signature, payerAddress, paySymbol, payAmount, usdcSettled, fiatDisplay, demoMode = false } =
+      req.body || {};
+    const inv = getInvoice(invoiceId);
+    if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
+
+    const verification = signature && !demoMode
+      ? await verifyDevnetSignature(signature)
+      : {
+          verified: false,
+          confirmationStatus: 'devnet_quote_preview',
+          explorerUrl: signature ? `https://solscan.io/tx/${signature}?cluster=devnet` : null,
+        };
+
+    const updated = markInvoicePaid(invoiceId, {
+      signature: signature || null,
+      payerAddress: payerAddress || 'Anonymous Payer',
+      paySymbol,
+      payAmount,
+      usdcSettled,
+      fiatDisplay,
+      demoMode,
+      verification,
+    });
+
+    res.json({ invoice: updated });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// --- Official Solana Actions / Blinks Spec Endpoints ---
+
+app.get('/actions.json', (_req, res) => {
+  res.set(ACTIONS_HEADERS).json({
+    rules: [
+      { pathPattern: '/pay/*', apiPath: '/api/actions/pay/*' },
+      { pathPattern: '/api/actions/pay/*', apiPath: '/api/actions/pay/*' },
+    ],
+  });
+});
+
+app.get('/api/actions/pay/:id', async (req, res) => {
+  try {
+    const inv = getInvoice(req.params.id);
+    if (!inv) return res.set(ACTIONS_HEADERS).status(404).json({ message: 'Invoice not found' });
+
+    const fx = await convertFiatToUsdc(cg, inv.fiatAmount, inv.fiatCode, { appName: 'Talvo' });
+    const baseUrl = getPublicBase(req);
+
+    res.set(ACTIONS_HEADERS).json({
+      type: 'action',
+      icon: `${baseUrl}/talvo-blink-icon.svg`,
+      title: `Pay ${inv.merchantName} (${fx.fiat.symbol}${inv.fiatAmount.toLocaleString()} ${inv.fiatCode})`,
+      description: `${inv.itemTitle} — Live CoinGecko FX rate: ~${fx.settlement.usdcAmount} USDC (~${fx.settlement.solEquivalent} SOL). Protected by Talvo Pre-Pay Safety Shield. Data by CoinGecko API.`,
+      label: `Pay ${fx.fiat.symbol}${inv.fiatAmount.toLocaleString()} (${fx.settlement.usdcAmount} USDC)`,
+      links: {
+        actions: [
+          {
+            label: `Pay in SOL (~${fx.settlement.solEquivalent} SOL)`,
+            href: `${baseUrl}/api/actions/pay/${inv.id}?symbol=SOL`,
+          },
+          {
+            label: `Verify & Pay (${fx.settlement.usdcAmount} USDC eq.)`,
+            href: `${baseUrl}/api/actions/pay/${inv.id}?symbol=USDC`,
+          },
+        ],
+      },
+    });
+  } catch (err) {
+    res.set(ACTIONS_HEADERS).status(500).json({ message: err.message });
+  }
+});
+
+app.post('/api/actions/pay/:id', async (req, res) => {
+  try {
+    const inv = getInvoice(req.params.id);
+    if (!inv) return res.set(ACTIONS_HEADERS).status(404).json({ message: 'Invoice not found' });
+
+    const account = req.body?.account;
+    if (!account) return res.set(ACTIONS_HEADERS).status(400).json({ message: 'Missing payer account public key' });
+
+    const fx = await convertFiatToUsdc(cg, inv.fiatAmount, inv.fiatCode, { appName: 'Talvo' });
+    const paySymbol = String(req.query.symbol || 'SOL').toUpperCase();
+
+    const prepared = await buildDevnetSettlementTx({
+      payerAddress: account,
+      merchantAddress: inv.merchantWallet,
+      solEquivalent: fx.settlement.solEquivalent,
+      invoiceId: inv.id,
+      fiatDisplay: `${inv.fiatAmount} ${inv.fiatCode}`,
+      paySymbol,
+    });
+
+    res.set(ACTIONS_HEADERS).json({
+      transaction: prepared.transactionBase64,
+      message: `Talvo settled ${fx.fiat.symbol}${inv.fiatAmount.toLocaleString()} ${inv.fiatCode} (~${fx.settlement.usdcAmount} USDC) for ${inv.merchantName}. Data by CoinGecko API.`,
+    });
+  } catch (err) {
+    res.set(ACTIONS_HEADERS).status(400).json({ message: err.message });
+  }
+});
+
+// Serve production Vite build when present (supports single-service Render deploys cleanly)
+const distDir = path.join(repoRoot, 'dist');
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path === '/actions.json') return next();
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  app.listen(PORT, () => {
+    console.log(`Talvo API listening on http://localhost:${PORT} (Data by CoinGecko API)`);
+  });
+}

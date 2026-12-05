@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: talvo-pay
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COINGECKO_API_KEY
+        sync: false
+      - key: COINGECKO_API_BASE_URL
+        value: https://pro-api.coingecko.com/api/v3
+      - key: SOLANA_RPC_URL
+        value: https://api.devnet.solana.com

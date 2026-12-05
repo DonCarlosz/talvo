@@ -1,0 +1,35 @@
+{
+  "name": "talvo-pay",
+  "version": "1.0.0",
+  "description": "Talvo — Multi-fiat Pay-With-Any-Solana-Token checkout, shareable Solana Actions/Blinks, and RWA-aware pre-pay token safety shield powered by CoinGecko API.",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB -c green,cyan \"node --watch server/index.js\" \"vite\"",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "vite",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "audit:secrets": "node scripts/audit-secrets.js"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.98.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "lucide-react": "^0.475.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "rollup": "npm:@rollup/wasm-node@^4.70.0",
+    "tailwindcss": "^4.0.0",
+    "vite": "^6.0.7"
+  },
+  "overrides": {
+    "rollup": "$rollup"
+  },
+  "license": "MIT"
+}
