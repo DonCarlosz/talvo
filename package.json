@@ -1,7 +1,7 @@
 {
   "name": "talvo-pay",
   "version": "1.0.0",
-  "description": "Talvo — Multi-fiat Pay-With-Any-Solana-Token checkout, shareable Solana Actions/Blinks, and RWA-aware pre-pay token safety shield powered by CoinGecko API.",
+  "description": "Talvo: Multi-fiat Pay-With-Any-Solana-Token checkout, shareable Solana Actions/Blinks, and RWA-aware pre-pay token safety shield powered by CoinGecko API.",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n API,WEB -c green,cyan \"node --watch server/index.js\" \"vite\"",

@@ -1,83 +1,158 @@
-# Talvo — Pay With Any Solana Token, Settle Clean USDC
+# Talvo: Pay With Any Solana Token, Settle Clean USDC
 
 Multi-fiat Solana Pay checkout, shareable Solana Actions/Blinks, and a plain-English, RWA-aware Pre-Pay Token Safety Shield powered by **CoinGecko API**.
 
 Built fresh for the **CoinGecko x Superteam "Long Tail" Hackathon** (Track 4: **Consumer Apps**).
 
+- **Live Production App:** https://talvo-pay.onrender.com
+- **Live Solana Actions Manifest:** https://talvo-pay.onrender.com/actions.json
+- **Live Health Check:** https://talvo-pay.onrender.com/api/health
+- **Repository:** https://github.com/DonCarlosz/talvo
+
+*(Hosted on Render Free tier: if the service has been idle for 15+ minutes, the very first request takes ~30 seconds to wake up, then responds instantly.)*
+
 ---
 
 ## Why Talvo Exists
 
-Freelancers and merchants worldwide want to price invoices in their own currency (NGN, USD, EUR, GBP, CAD, AUD, MYR, PHP) and receive stable USDC — while customers hold SOL, JUP, BONK, WIF, tokenized stocks (xStocks), or any of Solana's 51M+ long-tail tokens.
+Freelancers, creators, and shops worldwide want to invoice in their local currency (`NGN`, `USD`, `EUR`, `GBP`, `CAD`, `AUD`, `MYR`, `PHP`) and settle clean `USDC`, while customers hold `SOL`, `BONK`, `JUP`, `WIF`, tokenized stocks (`xStocks` like `NVDAx`), or any of Solana's 51M+ long-tail SPL tokens.
 
-**Talvo hides every complex DeFi check behind a clean, Stripe-simple checkout:**
-- Merchants create a local-fiat payment link, scannable **Solana Pay QR**, and **Solana Blink** in 15 seconds.
-- Customers pick **any Solana token** to pay with (from quick pills or by pasting any mint address).
-- **Pre-Pay Safety Shield** checks pool liquidity, LP-stripped Top-10 whale concentration, GT Score, mint/freeze authority (with verified **RWA issuer awareness** so regulated tokenized stocks like NVIDIA xStock are not falsely flagged as scams), and live **Jupiter vs. CoinGecko quote spread** before allowing checkout.
-- Settlements execute on **Solana Devnet** via Phantom / Solflare (or Solana Actions/Blinks) with verifiable **Solscan** receipts and full clickable CoinGecko API provenance.
+Talvo hides complex DeFi verification behind a clean, responsive Porcelain Mint checkout:
+
+- **15-Second Multi-Fiat Payment Links:** Create an invoice in 8 fiat currencies with live CoinGecko FX preview while typing, a scannable **Solana Pay QR code**, and a shareable **Solana Blink** action URL.
+- **Pay With Any Solana Token:** Customers select popular tokens (`SOL`, `USDC`, `BONK`, `JUP`, `WIF`, `NVDAx`) or paste any Solana SPL mint address.
+- **RWA-Aware Pre-Pay Safety Shield:** Verifies live pool liquidity, LP-stripped Top-10 non-LP whale share, GeckoTerminal GT Score, mint/freeze authority, developer holding %, pool age, recent 100-trade DEX buy/sell pressure, and live **Jupiter vs. CoinGecko quote spread**. Regulated tokenized stocks (such as NVIDIA xStock `NVDAx`) are recognized via CoinGecko's RWA issuer registry so they are never falsely blocked.
+- **1-Click Live Risky Pool Stress Test:** Fetches a brand-new thin-liquidity Solana pool live from CoinGecko so anyone can watch Talvo block a risky checkout in real time.
+- **Real-Time Background Streaming:** Checkout quotes, live FX rates, QR codes, remote `PAID` status, and 7-day token sparklines refresh silently in the background (`15s` to `20s`) with race-condition guards and tab-visibility auto-pause.
+- **Real Solana Devnet Settlement:** Connects to Phantom, Solflare, or Backpack (Devnet) to sign and verify real Devnet transactions (`SystemProgram.transfer` + SPL Memo encoding the exact CoinGecko FX quote) with clickable Solscan Devnet receipts.
 
 ---
 
 ## Screenshots
 
-*(Add 2–4 screenshots or GIFs captured from the running app before final submission: `docs/01-checkout-ngn.png`, `docs/02-rwa-shield.png`, `docs/03-risky-blocked.png`, `docs/04-blink-qr.png`.)*
+*(Screenshots will be added here prior to final submission.)*
+
+- `docs/01-checkout-multi-fiat.png` (Multi-fiat checkout with live CoinGecko FX and Jupiter verification)
+- `docs/02-rwa-safe-shield.png` (Verified RWA NVIDIA xStock passing Pre-Pay Safety Shield)
+- `docs/03-risky-pool-blocked.png` (Live thin-liquidity new pool blocked before payment)
+- `docs/04-token-check-sparkline.png` (3-second Token Check with live 7D sparkline and DEX buy/sell pressure)
 
 ---
 
-## How CoinGecko API is Used
+## How CoinGecko API Is Used
 
-All CoinGecko Pro API calls run strictly **server-side** through Express (`/api/*`) with TTL caching and in-flight request coalescing — zero API keys ever touch the browser bundle.
+All CoinGecko Pro API requests run strictly **server-side** inside Express (`server/qelvo/`) with per-endpoint TTL caching (`10s` to `25s`) and in-flight request coalescing. Zero API keys ever enter the browser bundle.
 
-1. **Live Multi-Fiat FX (`/simple/price`):** Converts merchant invoices in `NGN`, `USD`, `EUR`, `GBP`, `CAD`, `AUD`, `MYR`, and `PHP` into live `USDC` and `SOL` equivalents.
-2. **Long-Tail Token Pricing & Reserves (`/onchain/simple/networks/solana/token_price/{addresses}`):** Prices any of Solana's 51M+ tokens and reads live pool reserve depth.
-3. **Pre-Pay Security & LP-Stripped Whale Checks (`/onchain/networks/solana/tokens/{address}/info`, `/top_holders`, `/pools`, `/trades`):** Evaluates GT Score, mint/freeze authority, developer holding %, pool age, recent buy/sell pressure, and strips liquidity pool addresses from Top-10 holders to measure true whale risk.
-4. **RWA Issuer Awareness (`/rwas/issuers/list`, `/rwas/issuers/{id}`):** Builds a cached 24h index of 1,300+ verified Solana RWA mints so tokenized stocks (e.g., xStocks) are recognized as regulated issuer tokens rather than false-positive rug alerts.
-5. **7-Day Token Sparkline & Live Risky Pool Demo (`/onchain/networks/solana/tokens/{address}/ohlcv/hour`, `/onchain/networks/solana/new_pools`):** Renders 7-day candles on the Token Check screen and lets testers pull a real newly launched thin-liquidity pool to see the merchant safety block in action.
+- `GET /simple/price`: Live FX rates converting `NGN`, `USD`, `EUR`, `GBP`, `CAD`, `AUD`, `MYR`, and `PHP` into live `USDC` and `SOL` equivalents, plus canonical spot pricing for SOL/USDC.
+- `GET /onchain/simple/networks/solana/token_price/{addresses}`: Live USD pricing, 24h change, volume, and pool reserve depth across 51M+ Solana SPL tokens.
+- `GET /onchain/networks/solana/tokens/{address}/info`: GeckoTerminal GT Score, mint/freeze authorities, developer holding %, and holder count.
+- `GET /onchain/networks/solana/tokens/{address}/top_holders`: Top 20 holders with DEX liquidity pool vaults stripped out to measure genuine Top-10 non-LP whale concentration.
+- `GET /onchain/networks/solana/tokens/{address}/pools` & `/trades`: Active DEX pool age, liquidity depth, and recent 100-trade buy vs. sell pressure.
+- `GET /onchain/networks/solana/tokens/{address}/ohlcv/hour`: 7-day hourly price candles powering the Token Check sparkline chart.
+- `GET /onchain/networks/solana/new_pools`: Live freshly launched thin-liquidity Solana pools for testing the red merchant safety block.
+- `GET /rwas/issuers/list` & `/rwas/issuers/{id}`: Cached 24h index of 1,300+ verified Solana RWA mints for regulated issuer awareness.
 
-*Data by [CoinGecko API](https://www.coingecko.com/en/api). Safety verdicts and scores are computed by Talvo from live CoinGecko API data and are not official CoinGecko fields.*
-
----
-
-## How Solana is Used
-
-- **Solana Wallet Connection & Devnet Signing:** Connects directly to Phantom, Solflare, or Backpack to sign and broadcast real Devnet settlement transactions (`SystemProgram.transfer` + SPL Memo encoding the exact CoinGecko FX & USDC settlement quote), returning clickable **Solscan Devnet** receipts.
-- **Solana Pay QR Codes:** Every invoice generates a spec-compliant `solana:<merchant>?amount=...&label=...&memo=...` QR code scannable by Phantom Mobile.
-- **Solana Actions / Blinks:** Full Solana Actions manifest (`GET /actions.json`) and live Action endpoints (`GET/POST /api/actions/pay/:id`) returning CoinGecko-priced Blink metadata and signable serialized transactions.
-- **Live Jupiter Lite Quote Verification:** Compares live Jupiter swap quotes (`lite-api.jup.ag/swap/v1/quote`) against CoinGecko market truth to catch excessive slippage or manipulated routes before checkout.
+Data by [CoinGecko API](https://www.coingecko.com/en/api). On-chain data by [CoinGecko API / GeckoTerminal](https://www.geckoterminal.com). Safety verdicts, risk scores, and checkout blocks are computed by Talvo from live CoinGecko API market data and are not official CoinGecko fields or financial advice.
 
 ---
 
-## Quick Local Setup (Run Straight From This README)
+## How Solana Is Used
 
-Requirements: Node.js 20+ and a CoinGecko Pro/Analyst API key.
+- **Solana Devnet Settlement (`server/solanaTx.js`):** Builds unsigned `SystemProgram.transfer` + SPL Memo (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`) transactions signed in Phantom, Solflare, or Backpack. Server always recomputes live FX server-side, caps Devnet test transfers at `0.02 Devnet SOL` so small faucet balances work smoothly, and strictly verifies the transaction signature on Solana Devnet RPC before marking an invoice `PAID`.
+- **Solana Pay QR Codes:** Generates spec-compliant `solana:<merchant>?amount=...&label=...&memo=...` QR codes scannable by Phantom Mobile.
+- **Solana Actions / Blinks:** Serves `GET /actions.json`, `OPTIONS /api/actions/pay/:id` (with `X-Action-Version: 2.1.3` and Devnet `X-Blockchain-Ids` headers registered before global CORS), and `GET/POST /api/actions/pay/:id`.
+- **Jupiter Lite Quote Verification:** Compares live `https://lite-api.jup.ag/swap/v1/quote` execution output against CoinGecko market truth to catch excessive slippage or bad routes.
 
+---
+
+## Security & Production Hardening
+
+- **Base58 Mint & Wallet Validation:** Every route rejects malformed or path-traversal strings (`400`) before reaching CoinGecko or Solana RPC.
+- **Tamper-Proof Settlement Verification:** `POST /api/settlement/prepare` ignores client-supplied SOL/fiat totals and recomputes live CoinGecko FX server-side. `POST /api/settlement/confirm` verifies the Base58 signature directly against Solana Devnet RPC and hard-rejects (`400`) spoofed or unconfirmed signatures.
+- **Rate Limiting & Headers:** Sliding-window per-IP rate limiting (with `trust proxy` enabled for Render), `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy: frame-ancestors 'self'`, `100kb` JSON payload limits, XSS angle-bracket sanitization, bounded in-memory invoice store (`150` max), and clean JSON error responses with zero stack traces.
+
+---
+
+## Local Setup (Zero-Friction Run)
+
+### Prerequisites
+- **Node.js 20+**
+- **CoinGecko Pro / Analyst API Key**
+- Optional: Phantom, Solflare, or Backpack switched to **Solana Devnet** with a small free faucet balance from `https://faucet.solana.com` to test live on-chain signing.
+
+### 1. Clone & Install
 ```bash
 git clone https://github.com/DonCarlosz/talvo.git
 cd talvo
 npm install
+```
+
+### 2. Configure Environment
+```bash
 cp .env.example .env
-# Add your COINGECKO_API_KEY inside .env (never commit .env!)
+```
+Edit `.env` (never commit `.env` to Git):
+```env
+PORT=4001
+COINGECKO_API_KEY=CG-YOUR-PRO-KEY
+COINGECKO_API_BASE_URL=https://pro-api.coingecko.com/api/v3
+SOLANA_RPC_URL=https://api.devnet.solana.com
+```
+
+### 3. Run in Development or Production Mode
+Development (Express API on `http://localhost:4001`, Vite UI on `http://localhost:5171`):
+```bash
 npm run dev
 ```
 
-Open `http://localhost:5171` in your browser (API proxy runs on `http://localhost:4001`).
-
-### Production Build & Secret Audit
+Production (single server serving both built React UI and API on `http://localhost:4001`):
 ```bash
 npm run build
 npm run audit:secrets
 npm start
 ```
 
-### Deployment (Vercel + Render)
-- **Single-service Render deploy:** Uses `render.yaml` (`npm install && npm run build`, `npm start`) with `COINGECKO_API_KEY` set in Render Environment Variables.
-- **Split Vercel + Render deploy:** Deploy backend on Render, then deploy frontend on Vercel with `VITE_API_BASE_URL=https://<your-render-service>.onrender.com`.
+---
+
+## Deploying Your Own Copy on Render
+
+Talvo is a **single-service full-stack app** (Express serves both `/api/*`, `/actions.json`, and the compiled React `dist/` bundle on one HTTPS origin so Solana Blinks work with zero CORS friction).
+
+1. Fork or connect `DonCarlosz/talvo` in the [Render Dashboard](https://dashboard.render.com) via **New + -> Web Service** (or **Blueprint** using [render.yaml](./render.yaml)).
+2. Use these exact settings:
+   - **Runtime:** `Node` (Node 20+ via `package.json` `engines`)
+   - **Build Command:** `npm install --include=dev && npm run build`
+   - **Start Command:** `npm start`
+   - **Health Check Path:** `/api/health`
+   - **Instance Type:** `Free` (or Starter for zero cold starts)
+3. Set Environment Variables in Render:
+   - `NODE_ENV` = `production`
+   - `PORT` = `10000`
+   - `COINGECKO_API_KEY` = your CoinGecko Pro key
+   - `COINGECKO_API_BASE_URL` = `https://pro-api.coingecko.com/api/v3`
+   - `SOLANA_RPC_URL` = `https://api.devnet.solana.com`
+   - `PUBLIC_BASE_URL` = your live Render URL (no trailing slash, e.g. `https://talvo-pay.onrender.com`)
+   - Optional ecosystem links: `NCHEDO_PUBLIC_URL`, `EFUA_PUBLIC_URL`
+4. Keep **Auto-Deploy** enabled on `main` so future pushes rebuild automatically.
+
+---
+
+## Troubleshooting & Deployment Gotchas (Already Fixed in This Repo)
+
+If you customize or redeploy this codebase, keep these lessons in mind:
+
+- **`sh: 1: vite: not found` during Render build:** When `NODE_ENV=production` is configured in Render, plain `npm install` skips `devDependencies`. We moved `vite`, `@vitejs/plugin-react`, `tailwindcss`, `@tailwindcss/vite`, and `rollup` into `dependencies` (and set `npm install --include=dev && npm run build` in `render.yaml`) so production builds always succeed cleanly.
+- **Windows Smart App Control blocking native Rollup binaries (`ERR_DLOPEN_FAILED`):** `package.json` pins `"rollup": "npm:@rollup/wasm-node@^4.70.0"` with an `overrides` entry so Vite builds work identically on Windows, macOS, and Linux Render containers.
+- **Windows PowerShell `npm` script policy error:** Use `npm.cmd` (for example `npm.cmd install` and `npm.cmd run build`) in PowerShell.
+- **Blinks preflight headers missing on `OPTIONS`:** `/actions.json` and `/api/actions/pay/:id` `OPTIONS` handlers must remain registered **before** `app.use(cors())` in `server/index.js`.
+- **Testing Devnet payments with 0 SOL:** Public Solana Devnet RPC airdrops frequently rate-limit (`410`/`429`). Fund your Devnet wallet once via `https://faucet.solana.com` (only `0.03 Devnet SOL` is needed).
 
 ---
 
 ## Open Ecosystem Interoperability (Optional)
 
-Talvo is 100% standalone. It is powered by our open-source [qelvo-core](https://github.com/DonCarlosz/qelvo-core) Solana x CoinGecko verification engine (vendored cleanly in `server/qelvo/` for zero-friction local runs) and optionally interoperates with sibling tools [Nchedo](https://github.com/DonCarlosz/nchedo) (AI trade firewall & treasury agent) and [Efua](https://github.com/DonCarlosz/efua) (launchpad survival observatory & broadcast media studio) via deep-link handoffs.
+Talvo runs 100% standalone. Its shared verification engine lives in [qelvo-core](https://github.com/DonCarlosz/qelvo-core) (vendored into `server/qelvo/`), and it optionally links to sibling tools [Nchedo](https://github.com/DonCarlosz/nchedo) and [Efua](https://github.com/DonCarlosz/efua) via URL handoffs.
 
 ## License
+
 MIT
