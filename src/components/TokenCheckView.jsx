@@ -10,14 +10,14 @@ function Sparkline({ points }) {
   const min = Math.min(...vals);
   const max = Math.max(...vals);
   const span = max - min || 1;
-  const w = 360;
-  const h = 76;
+  const w = 420;
+  const h = 110;
   const up = vals[vals.length - 1] >= vals[0];
-  const color = up ? '#10B981' : '#EF4444';
+  const color = up ? '#059669' : '#E11D48';
 
   const coords = vals.map((v, idx) => {
     const x = (idx / (vals.length - 1)) * w;
-    const y = h - 8 - ((v - min) / span) * (h - 16);
+    const y = h - 10 - ((v - min) / span) * (h - 20);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
 
@@ -25,7 +25,7 @@ function Sparkline({ points }) {
   const areaPath = `${linePath} L ${w},${h} L 0,${h} Z`;
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-20 w-full overflow-visible" preserveAspectRatio="none">
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-28 w-full overflow-visible" preserveAspectRatio="none">
       <defs>
         <linearGradient id="talvoSpark" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={color} stopOpacity="0.22" />
@@ -33,7 +33,7 @@ function Sparkline({ points }) {
         </linearGradient>
       </defs>
       <path d={areaPath} fill="url(#talvoSpark)" />
-      <path d={linePath} fill="none" stroke={color} strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+      <path d={linePath} fill="none" stroke={color} strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -93,43 +93,58 @@ export function TokenCheckView({ initialMint = '' }) {
   const trades = result?.security?.recentTrades;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-[0_12px_40px_-20px_rgba(15,23,42,0.14)]">
-        <h1 className="text-xl font-extrabold tracking-tight text-slate-900">
-          3-Second Pre-Swap Token Check
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Paste any Solana token before you buy or accept it. Plain-English safety verdict powered by live CoinGecko
-          liquidity, LP-stripped whale share, RWA verification, and recent trade pressure.
-        </p>
+    <div className="space-y-6">
+      {/* Top Search & Preset Strip */}
+      <div className="mint-card rounded-3xl p-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl">
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#0F1F1C]">
+              3-Second Pre-Swap Token Check
+            </h1>
+            <p className="mt-1 text-sm text-[#526863]">
+              Paste any Solana token before you buy or accept it. Plain-English safety verdict powered by live CoinGecko
+              liquidity, LP-stripped whale share, RWA verification, and recent trade pressure.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleCheckFreshRisky}
+            disabled={loadingRisky}
+            className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E11D48] hover:bg-rose-100 cursor-pointer"
+          >
+            {loadingRisky ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Flame className="h-3.5 w-3.5" />}
+            Test Live New Thin Pool
+          </button>
+        </div>
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
             inspect(mintInput);
           }}
-          className="mt-4 flex gap-2"
+          className="mt-4 flex flex-col gap-2.5 sm:flex-row"
         >
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#526863]" />
             <input
               type="text"
               value={mintInput}
               onChange={(e) => setMintInput(e.target.value)}
               placeholder="Paste any Solana token mint address..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-3 font-mono text-xs text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] py-3 pl-10 pr-3 font-mono text-xs text-[#0F1F1C] focus:border-[#059669] focus:bg-white focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="rounded-xl bg-slate-900 px-5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+            className="rounded-xl bg-[#059669] px-7 py-3 text-xs font-bold text-white hover:bg-[#047857] disabled:opacity-60 cursor-pointer"
           >
-            {loading ? 'Checking...' : 'Check'}
+            {loading ? 'Checking...' : 'Check Token'}
           </button>
         </form>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-[#526863]">Quick tokens:</span>
           {presets.map((p) => (
             <button
               key={p.mint}
@@ -138,122 +153,119 @@ export function TokenCheckView({ initialMint = '' }) {
                 setMintInput(p.mint);
                 inspect(p.mint);
               }}
-              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+              className={`rounded-full border px-3.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                mintInput === p.mint
+                  ? 'border-[#059669] bg-[#ECF4F1] text-[#059669]'
+                  : 'border-[#DCE7E3] bg-[#F6F9F8] text-[#526863] hover:border-[#059669] hover:text-[#0F1F1C]'
+              }`}
             >
               {p.label}
             </button>
           ))}
-          <button
-            type="button"
-            onClick={handleCheckFreshRisky}
-            disabled={loadingRisky}
-            className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-          >
-            {loadingRisky ? <Loader2 className="h-3 w-3 animate-spin" /> : <Flame className="h-3 w-3" />}
-            Live new thin pool
-          </button>
         </div>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-[#BE123C]">
             {error}
           </div>
         )}
+      </div>
 
-        {loading && (
-          <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl bg-slate-50 py-10 text-sm text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
-            Running RWA-aware safety &amp; liquidity checks...
-          </div>
-        )}
+      {loading && (
+        <div className="mint-card flex items-center justify-center gap-2 rounded-3xl py-16 text-sm text-[#526863]">
+          <Loader2 className="h-5 w-5 animate-spin text-[#059669]" />
+          Running RWA-aware safety and liquidity checks...
+        </div>
+      )}
 
-        {!loading && result && (
-          <div className="mt-5 space-y-4">
+      {/* Spacious 2-Column Results Workspace */}
+      {!loading && result && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+          <div className="lg:col-span-7">
             <SafetyShieldCard
               safety={result}
               accepted={result.assessment?.verdict !== 'BLOCKED'}
               siblingLinks={result.siblingLinks}
             />
+          </div>
 
-            {/* 7-day Price Sparkline + Buy/Sell Pressure */}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4">
-                <div className="flex items-baseline justify-between">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Live Price · 7D</p>
-                    <p className="mt-0.5 font-mono text-lg font-extrabold text-slate-900 tabular-nums">
-                      ${result.market.priceUsd < 0.01 ? result.market.priceUsd.toFixed(7) : result.market.priceUsd.toFixed(4)}
-                    </p>
-                  </div>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-xs font-bold ${
-                      result.market.priceChange24hPct >= 0
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-rose-100 text-rose-800'
-                    }`}
-                  >
-                    {result.market.priceChange24hPct >= 0 ? (
-                      <TrendingUp className="h-3 w-3" />
-                    ) : (
-                      <TrendingDown className="h-3 w-3" />
-                    )}
-                    {result.market.priceChange24hPct > 0 ? '+' : ''}
-                    {result.market.priceChange24hPct}%
-                  </span>
+          <div className="space-y-5 lg:col-span-5">
+            <div className="mint-card rounded-3xl p-5">
+              <div className="flex items-baseline justify-between">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#526863]">Live Price · 7D</p>
+                  <p className="mt-0.5 font-mono text-2xl font-extrabold text-[#0F1F1C] tabular-nums">
+                    ${result.market.priceUsd < 0.01 ? result.market.priceUsd.toFixed(7) : result.market.priceUsd.toFixed(4)}
+                  </p>
                 </div>
-                <div className="mt-3">
-                  <Sparkline points={result.sparkline} />
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-xs font-bold ${
+                    result.market.priceChange24hPct >= 0
+                      ? 'bg-[#ECF4F1] text-[#059669]'
+                      : 'bg-rose-50 text-[#E11D48]'
+                  }`}
+                >
+                  {result.market.priceChange24hPct >= 0 ? (
+                    <TrendingUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <TrendingDown className="h-3.5 w-3.5" />
+                  )}
+                  {result.market.priceChange24hPct > 0 ? '+' : ''}
+                  {result.market.priceChange24hPct}%
+                </span>
+              </div>
+              <div className="mt-4">
+                <Sparkline points={result.sparkline} />
+              </div>
+            </div>
+
+            <div className="mint-card rounded-3xl p-5 space-y-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#526863]">
+                  Recent DEX Activity ({trades?.sampled || 0} trades)
+                </p>
+                <div className="mt-3 flex items-center justify-between font-mono text-xs font-bold">
+                  <span className="text-[#059669]">Buys: {trades?.buys || 0}</span>
+                  <span className="text-[#E11D48]">Sells: {trades?.sells || 0}</span>
+                </div>
+                <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-[#ECF4F1]">
+                  <div
+                    className="bg-[#059669]"
+                    style={{
+                      width: `${trades?.sampled ? Math.round((trades.buys / trades.sampled) * 100) : 50}%`,
+                    }}
+                  />
+                  <div
+                    className="bg-[#E11D48]"
+                    style={{
+                      width: `${trades?.sampled ? Math.round((trades.sells / trades.sampled) * 100) : 50}%`,
+                    }}
+                  />
                 </div>
               </div>
 
-              <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Recent DEX Activity ({trades?.sampled || 0} trades)
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] p-3">
+                  <p className="text-[10px] font-semibold uppercase text-[#526863]">Holders</p>
+                  <p className="mt-0.5 font-mono text-sm font-bold text-[#0F1F1C] tabular-nums">
+                    {(result.security.holderCount || 0).toLocaleString()}
                   </p>
-                  <div className="mt-3 flex items-center justify-between font-mono text-xs font-bold">
-                    <span className="text-emerald-700">Buys: {trades?.buys || 0}</span>
-                    <span className="text-rose-700">Sells: {trades?.sells || 0}</span>
-                  </div>
-                  <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className="bg-emerald-500"
-                      style={{
-                        width: `${trades?.sampled ? Math.round((trades.buys / trades.sampled) * 100) : 50}%`,
-                      }}
-                    />
-                    <div
-                      className="bg-rose-500"
-                      style={{
-                        width: `${trades?.sampled ? Math.round((trades.sells / trades.sampled) * 100) : 50}%`,
-                      }}
-                    />
-                  </div>
                 </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-white p-2.5">
-                    <p className="text-[10px] uppercase text-slate-400">Holders</p>
-                    <p className="font-mono font-bold text-slate-900 tabular-nums">
-                      {(result.security.holderCount || 0).toLocaleString()}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-white p-2.5">
-                    <p className="text-[10px] uppercase text-slate-400">Pool Age</p>
-                    <p className="font-mono font-bold text-slate-900 tabular-nums">
-                      {result.market.poolAgeHours != null
-                        ? result.market.poolAgeHours >= 48
-                          ? `${Math.round(result.market.poolAgeHours / 24)}d`
-                          : `${result.market.poolAgeHours}h`
-                        : 'N/A'}
-                    </p>
-                  </div>
+                <div className="rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] p-3">
+                  <p className="text-[10px] font-semibold uppercase text-[#526863]">Pool Age</p>
+                  <p className="mt-0.5 font-mono text-sm font-bold text-[#0F1F1C] tabular-nums">
+                    {result.market.poolAgeHours != null
+                      ? result.market.poolAgeHours >= 48
+                        ? `${Math.round(result.market.poolAgeHours / 24)}d`
+                        : `${result.market.poolAgeHours}h`
+                      : 'N/A'}
+                  </p>
                 </div>
               </div>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <CoinGeckoAttribution provenance={result?.provenance} />
     </div>

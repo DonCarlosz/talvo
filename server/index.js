@@ -44,7 +44,7 @@ const POPULAR_PAY_TOKENS = [
 
 export const app = express();
 
-// Standard Solana Actions / Blinks headers — register OPTIONS preflight BEFORE global cors()
+// Standard Solana Actions / Blinks headers: register OPTIONS preflight BEFORE global cors()
 // so Blink clients always receive X-Action-Version and X-Blockchain-Ids on preflight!
 const ACTIONS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -348,7 +348,7 @@ app.get('/api/actions/pay/:id', async (req, res) => {
       type: 'action',
       icon: `${baseUrl}/talvo-blink-icon.svg`,
       title: `Pay ${inv.merchantName} (${fx.fiat.symbol}${inv.fiatAmount.toLocaleString()} ${inv.fiatCode})`,
-      description: `${inv.itemTitle} — Live CoinGecko FX rate: ~${fx.settlement.usdcAmount} USDC (~${fx.settlement.solEquivalent} SOL). Protected by Talvo Pre-Pay Safety Shield. Data by CoinGecko API.`,
+      description: `${inv.itemTitle}. Live CoinGecko FX rate: ~${fx.settlement.usdcAmount} USDC (~${fx.settlement.solEquivalent} SOL). Protected by Talvo Pre-Pay Safety Shield. Data by CoinGecko API.`,
       label: `Pay ${fx.fiat.symbol}${inv.fiatAmount.toLocaleString()} (${fx.settlement.usdcAmount} USDC)`,
       links: {
         actions: [

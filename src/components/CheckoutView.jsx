@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
-  Copy,
   ExternalLink,
   Flame,
   Loader2,
@@ -34,12 +33,10 @@ export function CheckoutView({
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [loadingRisky, setLoadingRisky] = useState(false);
   const [error, setError] = useState('');
-  const [showQrModal, setShowQrModal] = useState(false);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState('');
   const [copiedBlink, setCopiedBlink] = useState(false);
 
-  // Load invoice details + Solana Pay QR + Blink metadata
   useEffect(() => {
     if (!activeInvoiceId) return;
     let cancelled = false;
@@ -56,7 +53,6 @@ export function CheckoutView({
     };
   }, [activeInvoiceId]);
 
-  // Fetch live CoinGecko FX + Token Safety Shield + Jupiter Quote whenever invoice or pay token changes
   async function loadQuote(mint = selectedMint) {
     if (!activeInvoiceId || !mint) return;
     setLoadingQuote(true);
@@ -155,112 +151,89 @@ export function CheckoutView({
   const popularTokens = config?.popularTokens || [];
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      {/* Subtle preset invoice pills so judges can flip between NGN / GBP / EUR / custom invoices */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-slate-400">Live invoices:</span>
-        {invoices.slice(0, 5).map((item) => {
-          const active = item.id === activeInvoiceId;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onSelectInvoice(item.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                active
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
-              }`}
-            >
-              <span>{item.merchantName.split(' ')[0]}</span>
-              <span className="font-mono opacity-80">
-                {item.fiatAmount.toLocaleString()} {item.fiatCode}
-              </span>
-              {item.status === 'PAID' && <CheckCircle2 className="h-3 w-3 text-emerald-400" />}
-            </button>
-          );
-        })}
+    <div className="space-y-6">
+      {/* Live Invoice Switcher Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-[#526863]">Live invoices:</span>
+          {invoices.slice(0, 6).map((item) => {
+            const active = item.id === activeInvoiceId;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectInvoice(item.id)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  active
+                    ? 'bg-[#059669] text-white shadow-xs'
+                    : 'border border-[#DCE7E3] bg-white text-[#526863] hover:border-[#059669] hover:text-[#0F1F1C]'
+                }`}
+              >
+                <span>{item.merchantName.split(' ')[0]}</span>
+                <span className="font-mono opacity-85">
+                  {item.fiatAmount.toLocaleString()} {item.fiatCode}
+                </span>
+                {item.status === 'PAID' && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" />}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Main Stripe-style Checkout Card */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_12px_40px_-20px_rgba(15,23,42,0.16)]">
-        {/* Merchant Header */}
-        <div className="border-b border-slate-100 bg-slate-50/70 px-6 py-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-xs font-extrabold text-white">
-                  {(inv?.merchantName || 'T')[0]}
-                </span>
-                <div>
-                  <h1 className="text-base font-bold text-slate-900">{inv?.merchantName || 'Loading invoice...'}</h1>
-                  <p className="text-xs text-slate-500">
-                    {inv?.itemTitle} · {inv?.merchantCity}
+      {/* Spacious 2-Column Desktop Checkout Grid */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        {/* LEFT COLUMN (7/12): Merchant Summary, Token Selector, QR & Blink */}
+        <div className="space-y-6 lg:col-span-7">
+          <div className="mint-card overflow-hidden rounded-3xl">
+            {/* Merchant Header */}
+            <div className="border-b border-[#DCE7E3] bg-[#ECF4F1]/65 px-6 py-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#059669] text-sm font-extrabold text-white shadow-xs">
+                    {(inv?.merchantName || 'T')[0]}
+                  </span>
+                  <div>
+                    <h1 className="text-lg font-extrabold text-[#0F1F1C]">{inv?.merchantName || 'Loading invoice...'}</h1>
+                    <p className="text-xs text-[#526863]">
+                      {inv?.itemTitle} · {inv?.merchantCity}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="text-left sm:text-right">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#526863]">Amount due</p>
+                  <p className="font-mono text-2xl font-extrabold tracking-tight text-[#0F1F1C] tabular-nums">
+                    {quoteData?.fx?.fiat?.symbol || ''}
+                    {inv ? inv.fiatAmount.toLocaleString() : '...'}{' '}
+                    <span className="text-sm font-semibold text-[#526863]">{inv?.fiatCode}</span>
                   </p>
+                  {quoteData?.fx?.settlement && (
+                    <p className="mt-0.5 font-mono text-xs font-semibold text-[#059669] tabular-nums">
+                      Settles as ${quoteData.fx.settlement.usdcAmount.toFixed(2)} USDC to merchant
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
 
-            <div className="text-right">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Amount due</p>
-              <p className="font-mono text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums">
-                {quoteData?.fx?.fiat?.symbol || ''}
-                {inv ? inv.fiatAmount.toLocaleString() : '—'}{' '}
-                <span className="text-sm font-semibold text-slate-400">{inv?.fiatCode}</span>
-              </p>
-              {quoteData?.fx?.settlement && (
-                <p className="mt-0.5 font-mono text-xs font-medium text-emerald-700 tabular-nums">
-                  Settles as ${quoteData.fx.settlement.usdcAmount.toFixed(2)} USDC to merchant
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Paid Receipt State */}
-        {inv?.status === 'PAID' && inv.receipt ? (
-          <div className="p-6 space-y-4">
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-center">
-              <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-              <h2 className="mt-2 text-lg font-extrabold text-slate-900">Payment Verified on Solana Devnet</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                {inv.receipt.fiatDisplay} settled as{' '}
-                <span className="font-mono font-bold text-slate-900">${inv.receipt.usdcSettled} USDC</span> eq. via{' '}
-                <span className="font-semibold">{inv.receipt.paySymbol}</span>.
-              </p>
-              {inv.receipt.signature && (
-                <a
-                  href={`https://solscan.io/tx/${inv.receipt.signature}?cluster=devnet`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 font-mono text-xs font-semibold text-white hover:bg-slate-800"
-                >
-                  View Solscan Receipt ({shortAddress(inv.receipt.signature)})
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-5 p-6">
-            {/* Step 1: Pick ANY Solana Token */}
-            <div>
+            {/* Token Picker */}
+            <div className="space-y-4 p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Pay with any Solana token
+                <label className="text-xs font-bold uppercase tracking-wider text-[#526863]">
+                  Step 1: Choose any Solana token to pay with
                 </label>
                 <button
                   type="button"
                   onClick={handleTestRiskyPool}
                   disabled={loadingRisky}
-                  className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-[#E11D48] transition hover:bg-rose-100 disabled:opacity-60 cursor-pointer"
                 >
-                  {loadingRisky ? <Loader2 className="h-3 w-3 animate-spin" /> : <Flame className="h-3 w-3" />}
+                  {loadingRisky ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Flame className="h-3.5 w-3.5" />}
                   Test live risky pool
                 </button>
               </div>
 
-              <div className="mt-2.5 flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 {popularTokens.map((tok) => {
                   const active = selectedMint === tok.mint;
                   return (
@@ -271,16 +244,16 @@ export function CheckoutView({
                         setCustomMintInput('');
                         setSelectedMint(tok.mint);
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
                         active
-                          ? 'border-slate-900 bg-slate-900 text-white shadow-xs'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                          ? 'border-[#059669] bg-[#059669] text-white shadow-xs'
+                          : 'border-[#DCE7E3] bg-[#F6F9F8] text-[#0F1F1C] hover:border-[#059669] hover:bg-[#ECF4F1]'
                       }`}
                     >
                       <span>{tok.symbol}</span>
                       <span
-                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
-                          active ? 'bg-white/15 text-white/90' : 'bg-slate-100 text-slate-500'
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                          active ? 'bg-white/20 text-white' : 'bg-white text-[#526863]'
                         }`}
                       >
                         {tok.badge}
@@ -290,125 +263,205 @@ export function CheckoutView({
                 })}
               </div>
 
-              {/* Paste ANY of CoinGecko's 51M+ Solana token mints */}
-              <form onSubmit={handleApplyCustomMint} className="mt-3 flex gap-2">
+              <form onSubmit={handleApplyCustomMint} className="flex flex-col gap-2 sm:flex-row">
                 <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#526863]" />
                   <input
                     type="text"
                     value={customMintInput}
                     onChange={(e) => setCustomMintInput(e.target.value)}
-                    placeholder="Or paste any Solana token address (51M+ tokens via CoinGecko)..."
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 font-mono text-xs text-slate-800 placeholder:font-sans placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
+                    placeholder="Or paste any Solana token mint address (51M+ tokens via CoinGecko)..."
+                    className="w-full rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] py-2.5 pl-10 pr-3 font-mono text-xs text-[#0F1F1C] placeholder:font-sans placeholder:text-[#526863]/70 focus:border-[#059669] focus:bg-white focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                  className="rounded-xl border border-[#DCE7E3] bg-white px-5 py-2.5 text-xs font-bold text-[#0F1F1C] transition hover:border-[#059669] hover:bg-[#ECF4F1] cursor-pointer"
                 >
-                  Quote
+                  Quote Token
                 </button>
               </form>
             </div>
+          </div>
 
-            {error && (
-              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
-                {error}
-              </div>
-            )}
-
-            {/* Loading Skeleton */}
-            {loadingQuote && (
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 py-10 text-sm font-medium text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
-                Checking live CoinGecko FX, token safety, and Jupiter liquidity...
-              </div>
-            )}
-
-            {/* Step 2: Plain-English Pre-Pay Safety Shield + Live Rate Verification */}
-            {!loadingQuote && quoteData && (
-              <>
-                <SafetyShieldCard
-                  safety={quoteData.safety}
-                  accepted={quoteData.accepted}
-                  blockReason={quoteData.blockReason}
-                  siblingLinks={quoteData.siblingLinks}
-                />
-
-                {/* Transparent Rate Breakdown */}
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Live Payment Quote
-                    </span>
+          {/* Always-Accessible Solana Pay QR & Blinks Card */}
+          {invoiceBundle && (
+            <div className="mint-card rounded-3xl p-6">
+              <div className="grid gap-5 sm:grid-cols-[164px_1fr] sm:items-center">
+                <div className="flex flex-col items-center rounded-2xl border border-[#DCE7E3] bg-[#F6F9F8] p-2.5">
+                  <img src={invoiceBundle.qrDataUrl} alt="Solana Pay QR" className="h-36 w-36 rounded-lg bg-white p-1" />
+                  <span className="mt-1.5 font-mono text-[10px] font-medium text-[#526863]">Scan with Phantom Mobile</span>
+                </div>
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <QrCode className="h-4 w-4 text-[#059669]" />
+                    <h2 className="text-sm font-extrabold text-[#0F1F1C]">Solana Pay QR &amp; Shareable Blinks</h2>
+                  </div>
+                  <p className="text-xs leading-relaxed text-[#526863]">
+                    Share this checkout link directly on X or messaging apps as a live Solana Blink, or scan the QR from
+                    any Solana Pay mobile wallet. FX rates refresh live from CoinGecko API.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => loadQuote(selectedMint)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-900"
+                      onClick={handleCopyBlink}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#ECF4F1] px-3.5 py-2 text-xs font-bold text-[#059669] transition hover:bg-[#DCECE6] cursor-pointer"
                     >
-                      <RefreshCw className="h-3 w-3" />
-                      Refresh rate
+                      {copiedBlink ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" />
+                          Copied Blink Action URL
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-3.5 w-3.5" />
+                          Copy Solana Blink URL
+                        </>
+                      )}
                     </button>
-                  </div>
-
-                  <div className="mt-3 space-y-2 text-sm">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-slate-600">You pay</span>
-                      <span className="font-mono text-lg font-extrabold text-slate-900 tabular-nums">
-                        {quoteData.payAmount?.amount?.toLocaleString(undefined, { maximumFractionDigits: 6 })}{' '}
-                        {quoteData.payAmount?.symbol}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span>CoinGecko FX rate</span>
-                      <span className="font-mono tabular-nums">
-                        1 USDC = {quoteData.fx.fiat.symbol}
-                        {quoteData.fx.rates.fiatPerUsdc.toLocaleString()} {quoteData.fx.fiat.code}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span>Jupiter swap vs. CoinGecko fair price</span>
-                      <span className="font-mono font-semibold text-slate-800 tabular-nums">
-                        {quoteData.quote?.isDirectTransfer
-                          ? 'Direct USDC (0% spread)'
-                          : quoteData.quote?.quotedUsdc != null
-                            ? `$${quoteData.quote.quotedUsdc.toFixed(2)} USDC (${quoteData.quote.divergencePct}% spread)`
-                            : 'No route available'}
-                      </span>
-                    </div>
-                    {quoteData.quote?.routeDexes?.length > 0 && (
-                      <div className="flex items-center justify-between text-xs text-slate-500">
-                        <span>Settlement route</span>
-                        <span className="font-mono text-slate-700">
-                          {quoteData.quote.routeDexes.slice(0, 3).join(' → ')}
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between border-t border-slate-200/80 pt-2 text-xs font-bold text-slate-900">
-                      <span>Merchant receives</span>
-                      <span className="font-mono text-emerald-700 tabular-nums">
-                        ${quoteData.fx.settlement.usdcAmount.toFixed(2)} USDC (verified on Solana)
-                      </span>
-                    </div>
+                    <a
+                      href={invoiceBundle.blinkActionUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#DCE7E3] bg-white px-3 py-2 font-mono text-[11px] font-semibold text-[#0F1F1C] hover:border-[#059669]"
+                    >
+                      Inspect Action JSON
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                    <a
+                      href="/actions.json"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#DCE7E3] bg-white px-3 py-2 font-mono text-[11px] font-semibold text-[#0F1F1C] hover:border-[#059669]"
+                    >
+                      /actions.json
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
+        </div>
 
-                {payError && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
-                    {payError}
+        {/* RIGHT COLUMN (5/12): Live Safety Shield, Verified Quote & Pay Action */}
+        <div className="space-y-5 lg:col-span-5">
+          {inv?.status === 'PAID' && inv.receipt ? (
+            <div className="mint-card rounded-3xl p-6 text-center space-y-3">
+              <CheckCircle2 className="mx-auto h-12 w-12 text-[#059669]" />
+              <h2 className="text-xl font-extrabold text-[#0F1F1C]">Payment Verified on Solana Devnet</h2>
+              <p className="text-sm text-[#526863]">
+                {inv.receipt.fiatDisplay} settled as{' '}
+                <span className="font-mono font-bold text-[#0F1F1C]">${inv.receipt.usdcSettled} USDC</span> eq. via{' '}
+                <span className="font-semibold text-[#0F1F1C]">{inv.receipt.paySymbol}</span>.
+              </p>
+              {inv.receipt.signature && (
+                <a
+                  href={`https://solscan.io/tx/${inv.receipt.signature}?cluster=devnet`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#059669] px-5 py-2.5 font-mono text-xs font-semibold text-white hover:bg-[#047857]"
+                >
+                  View Solscan Receipt ({shortAddress(inv.receipt.signature)})
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              )}
+            </div>
+          ) : (
+            <div className="mint-card rounded-3xl p-6 space-y-5">
+              {error && (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-[#BE123C]">
+                  {error}
+                </div>
+              )}
+
+              {loadingQuote && (
+                <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#DCE7E3] bg-[#F6F9F8] py-12 text-sm font-medium text-[#526863]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#059669]" />
+                  Checking live CoinGecko FX, token safety, and Jupiter liquidity...
+                </div>
+              )}
+
+              {!loadingQuote && quoteData && (
+                <>
+                  <SafetyShieldCard
+                    safety={quoteData.safety}
+                    accepted={quoteData.accepted}
+                    blockReason={quoteData.blockReason}
+                    siblingLinks={quoteData.siblingLinks}
+                  />
+
+                  <div className="rounded-2xl border border-[#DCE7E3] bg-[#F6F9F8] p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#526863]">
+                        Live Payment Quote
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => loadQuote(selectedMint)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] hover:text-[#047857] cursor-pointer"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        Refresh rate
+                      </button>
+                    </div>
+
+                    <div className="mt-3 space-y-2.5 text-sm">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[#526863]">You pay</span>
+                        <span className="font-mono text-lg font-extrabold text-[#0F1F1C] tabular-nums">
+                          {quoteData.payAmount?.amount?.toLocaleString(undefined, { maximumFractionDigits: 6 })}{' '}
+                          {quoteData.payAmount?.symbol}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-[#526863]">
+                        <span>CoinGecko FX rate</span>
+                        <span className="font-mono font-medium text-[#0F1F1C] tabular-nums">
+                          1 USDC = {quoteData.fx.fiat.symbol}
+                          {quoteData.fx.rates.fiatPerUsdc.toLocaleString()} {quoteData.fx.fiat.code}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-[#526863]">
+                        <span>Jupiter swap vs. CoinGecko fair price</span>
+                        <span className="font-mono font-semibold text-[#0F1F1C] tabular-nums">
+                          {quoteData.quote?.isDirectTransfer
+                            ? 'Direct USDC (0% spread)'
+                            : quoteData.quote?.quotedUsdc != null
+                              ? `$${quoteData.quote.quotedUsdc.toFixed(2)} USDC (${quoteData.quote.divergencePct}% spread)`
+                              : 'No route available'}
+                        </span>
+                      </div>
+                      {quoteData.quote?.routeDexes?.length > 0 && (
+                        <div className="flex items-center justify-between text-xs text-[#526863]">
+                          <span>Settlement route</span>
+                          <span className="font-mono text-[#0F1F1C]">
+                            {quoteData.quote.routeDexes.slice(0, 3).join(' -> ')}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between border-t border-[#DCE7E3] pt-2.5 text-xs font-bold text-[#0F1F1C]">
+                        <span>Merchant receives</span>
+                        <span className="font-mono text-[#059669] tabular-nums">
+                          ${quoteData.fx.settlement.usdcAmount.toFixed(2)} USDC (verified on Solana)
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                )}
 
-                {/* Primary Consumer CTA + QR / Blink buttons */}
-                <div className="space-y-2.5">
+                  {payError && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+                      {payError}
+                    </div>
+                  )}
+
                   <button
                     type="button"
                     disabled={!quoteData.accepted || paying}
                     onClick={handlePayWithWallet}
                     className={`flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-bold transition ${
                       quoteData.accepted
-                        ? 'bg-slate-900 text-white shadow-sm hover:bg-slate-800 active:scale-[0.99]'
-                        : 'cursor-not-allowed bg-slate-200 text-slate-500'
+                        ? 'bg-[#059669] text-white shadow-sm hover:bg-[#047857] active:scale-[0.99] cursor-pointer'
+                        : 'cursor-not-allowed bg-[#E2ECE9] text-[#526863]'
                     }`}
                   >
                     {paying ? (
@@ -417,100 +470,35 @@ export function CheckoutView({
                         Awaiting Solana wallet signature...
                       </>
                     ) : !quoteData.accepted ? (
-                      'Token blocked by merchant safety shield — pick another token'
+                      'Token blocked by merchant safety shield. Pick another token'
                     ) : wallet ? (
                       <>
-                        <Wallet className="h-4 w-4 text-emerald-400" />
+                        <Wallet className="h-4 w-4" />
                         Pay {quoteData.payAmount.amount.toLocaleString(undefined, { maximumFractionDigits: 4 })}{' '}
                         {quoteData.payAmount.symbol} (Solana Devnet)
                         <ArrowRight className="h-4 w-4" />
                       </>
                     ) : (
                       <>
-                        <Wallet className="h-4 w-4 text-emerald-400" />
+                        <Wallet className="h-4 w-4" />
                         Connect Phantom / Solflare &amp; Pay
                         <ArrowRight className="h-4 w-4" />
                       </>
                     )}
                   </button>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowQrModal((v) => !v)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <QrCode className="h-3.5 w-3.5 text-slate-500" />
-                      {showQrModal ? 'Hide Solana Pay QR' : 'Solana Pay QR'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCopyBlink}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      {copiedBlink ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
-                          Copied Blink Action URL
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-                          Copy Solana Blink URL
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Expandable Solana Pay QR + Live Blink JSON Inspector */}
-                {showQrModal && invoiceBundle && (
-                  <div className="grid gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[170px_1fr] sm:items-center">
-                    <div className="flex flex-col items-center rounded-xl bg-white p-2 shadow-xs">
-                      <img src={invoiceBundle.qrDataUrl} alt="Solana Pay QR" className="h-36 w-36" />
-                      <span className="mt-1 font-mono text-[10px] text-slate-400">Scan with Phantom Mobile</span>
-                    </div>
-                    <div className="space-y-2 text-xs">
-                      <p className="font-bold text-slate-900">Solana Pay &amp; Actions / Blinks Ready</p>
-                      <p className="leading-relaxed text-slate-600">
-                        Share this invoice anywhere on X or chat as a live Solana Blink, or scan the QR from any Solana
-                        Pay wallet. Prices refresh live from CoinGecko API.
-                      </p>
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        <a
-                          href={invoiceBundle.blinkActionUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
-                        >
-                          Inspect Action JSON
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                        <a
-                          href="/actions.json"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
-                        >
-                          /actions.json
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <p className="text-center text-[11px] text-slate-400">
-                  Devnet mode caps on-chain test transfers at 0.02 SOL while recording the exact CoinGecko FX &amp; USDC
-                  quote inside the on-chain Solana Memo.
-                </p>
-              </>
-            )}
-          </div>
-        )}
+                  <p className="text-center text-[11px] text-[#526863]">
+                    Devnet mode caps on-chain test transfers at 0.02 SOL while recording the exact CoinGecko FX and USDC
+                    quote inside the on-chain Solana Memo.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Mandatory CoinGecko Attribution + Clickable Live API Provenance */}
+      {/* Full-Width CoinGecko Attribution & Clickable Live Provenance */}
       <CoinGeckoAttribution provenance={quoteData?.provenance || invoiceBundle?.fx?.provenance} />
     </div>
   );
