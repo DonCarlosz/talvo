@@ -30,12 +30,14 @@ Talvo hides complex DeFi verification behind a clean, responsive Porcelain Mint 
 
 ## Screenshots
 
-*(Screenshots will be added here prior to final submission.)*
+### Multi-Fiat Checkout & Live CoinGecko FX Quote
+![Talvo Multi-Fiat Solana Checkout](./docs/screenshots/checkout-safe.png)
 
-- `docs/01-checkout-multi-fiat.png` (Multi-fiat checkout with live CoinGecko FX and Jupiter verification)
-- `docs/02-rwa-safe-shield.png` (Verified RWA NVIDIA xStock passing Pre-Pay Safety Shield)
-- `docs/03-risky-pool-blocked.png` (Live thin-liquidity new pool blocked before payment)
-- `docs/04-token-check-sparkline.png` (3-second Token Check with live 7D sparkline and DEX buy/sell pressure)
+### Live Thin-Liquidity Risky Pool Automatically Blocked Before Payment
+![Talvo Pre-Pay Safety Shield Blocking Risky Pool](./docs/screenshots/checkout-risky-blocked.png)
+
+### 3-Second Token Safety Check (Verified RWA NVIDIA xStock, 7D Sparkline & DEX Buy/Sell Flow)
+![Talvo Verified RWA Token Check](./docs/screenshots/token-check-rwa.png)
 
 ---
 
