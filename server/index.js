@@ -24,7 +24,7 @@ import {
   sanitizeText,
   securityHeaders,
 } from './qelvo/index.js';
-import { createInvoice, getInvoice, listInvoices, markInvoicePaid } from './invoices.js';
+import { createInvoice, getInvoice, getOrHydrateInvoice, listInvoices, markInvoicePaid } from './invoices.js';
 import { buildDevnetSettlementTx, buildSolanaPayUri, generateQrDataUrl, verifyDevnetSignature } from './solanaTx.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -80,6 +80,24 @@ function getPublicBase(req) {
   return `${proto}://${req.get('host')}`;
 }
 
+function getHostedBlinkBase(req) {
+  const base = getPublicBase(req);
+  if (/^https:\/\//i.test(base) && !/localhost|127\.0\.0\.1/i.test(base)) {
+    return base;
+  }
+  return (process.env.TALVO_PUBLIC_URL || 'https://talvo-pay.onrender.com').replace(/\/+$/, '');
+}
+
+function buildBlinkUrls(req, inv) {
+  const baseUrl = getPublicBase(req);
+  const hostedBase = getHostedBlinkBase(req);
+  const qs = inv?.shareToken ? `?d=${encodeURIComponent(inv.shareToken)}` : '';
+  const blinkActionUrl = `${baseUrl}/api/actions/pay/${inv.id}${qs}`;
+  const hostedBlinkActionUrl = `${hostedBase}/api/actions/pay/${inv.id}${qs}`;
+  const dialToBlinkUrl = `https://dial.to/?action=solana-action:${encodeURIComponent(hostedBlinkActionUrl)}`;
+  return { blinkActionUrl, hostedBlinkActionUrl, dialToBlinkUrl };
+}
+
 // --- Health & Config ---
 
 app.get('/api/health', (_req, res) => {
@@ -116,7 +134,7 @@ app.get('/api/invoices', (_req, res) => {
 
 app.get('/api/invoices/:id', async (req, res) => {
   try {
-    const inv = getInvoice(req.params.id);
+    const inv = getOrHydrateInvoice(req.params.id, String(req.query.d || ''));
     if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
 
     const fx = await convertFiatToUsdc(cg, inv.fiatAmount, inv.fiatCode, { appName: 'Talvo' });
@@ -128,15 +146,16 @@ app.get('/api/invoices/:id', async (req, res) => {
       memo: `TALVO-${inv.id}`,
     });
     const qrDataUrl = await generateQrDataUrl(solanaPayUri);
-    const baseUrl = getPublicBase(req);
+    const { blinkActionUrl, hostedBlinkActionUrl, dialToBlinkUrl } = buildBlinkUrls(req, inv);
 
     res.json({
       invoice: inv,
       fx,
       solanaPayUri,
       qrDataUrl,
-      blinkActionUrl: `${baseUrl}/api/actions/pay/${inv.id}`,
-      dialToBlinkUrl: `https://dial.to/?action=solana-action:${encodeURIComponent(`${baseUrl}/api/actions/pay/${inv.id}`)}`,
+      blinkActionUrl,
+      hostedBlinkActionUrl,
+      dialToBlinkUrl,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -155,15 +174,16 @@ app.post('/api/invoices', createInvoiceLimiter, async (req, res) => {
       memo: `TALVO-${inv.id}`,
     });
     const qrDataUrl = await generateQrDataUrl(solanaPayUri);
-    const baseUrl = getPublicBase(req);
+    const { blinkActionUrl, hostedBlinkActionUrl, dialToBlinkUrl } = buildBlinkUrls(req, inv);
 
     res.status(201).json({
       invoice: inv,
       fx,
       solanaPayUri,
       qrDataUrl,
-      blinkActionUrl: `${baseUrl}/api/actions/pay/${inv.id}`,
-      dialToBlinkUrl: `https://dial.to/?action=solana-action:${encodeURIComponent(`${baseUrl}/api/actions/pay/${inv.id}`)}`,
+      blinkActionUrl,
+      hostedBlinkActionUrl,
+      dialToBlinkUrl,
     });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -193,7 +213,7 @@ app.get('/api/checkout/quote', async (req, res) => {
     let invoice = null;
 
     if (req.query.invoiceId) {
-      invoice = getInvoice(String(req.query.invoiceId));
+      invoice = getOrHydrateInvoice(String(req.query.invoiceId), String(req.query.d || ''));
       if (!invoice) return res.status(404).json({ error: 'Invoice not found.' });
       fiatAmount = invoice.fiatAmount;
       fiatCode = invoice.fiatCode;
@@ -298,8 +318,8 @@ app.get('/api/fresh-risky-sample', async (_req, res) => {
 
 app.post('/api/settlement/prepare', async (req, res) => {
   try {
-    const { invoiceId, payerAddress, paySymbol = 'SOL' } = req.body || {};
-    const inv = getInvoice(invoiceId);
+    const { invoiceId, invoiceToken = '', payerAddress, paySymbol = 'SOL' } = req.body || {};
+    const inv = getOrHydrateInvoice(invoiceId, String(invoiceToken || ''));
     if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
     if (inv.status === 'PAID') return res.status(409).json({ error: 'Invoice has already been settled on Devnet.' });
     const cleanPayer = assertValidSolanaAddress(payerAddress, 'payerAddress');
@@ -333,8 +353,19 @@ app.post('/api/settlement/prepare', async (req, res) => {
 
 app.post('/api/settlement/confirm', async (req, res) => {
   try {
-    const { invoiceId, signature, payerAddress, paySymbol, payAmount, usdcSettled, fiatDisplay } = req.body || {};
-    const inv = getInvoice(invoiceId);
+    const {
+      invoiceId,
+      invoiceToken = '',
+      signature,
+      payerAddress,
+      paySymbol,
+      payAmount,
+      usdcSettled,
+      fiatDisplay,
+      devnetTransferSol,
+      memoText,
+    } = req.body || {};
+    const inv = getOrHydrateInvoice(invoiceId, String(invoiceToken || ''));
     if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
     if (inv.status === 'PAID') return res.status(409).json({ error: 'Invoice is already settled.' });
 
@@ -351,13 +382,29 @@ app.post('/api/settlement/confirm', async (req, res) => {
       });
     }
 
+    const cleanSymbol = sanitizeText(paySymbol || 'SOL', 16).toUpperCase();
+    const cleanFiatDisplay = sanitizeText(fiatDisplay || `${inv.fiatAmount} ${inv.fiatCode}`, 48);
+    const cleanMemo = sanitizeText(
+      memoText || `TALVO|inv:${inv.id}|fiat:${cleanFiatDisplay}|pay:${cleanSymbol}|settle:USDC`,
+      180
+    );
+    const safeDevnetSol =
+      Number.isFinite(Number(devnetTransferSol)) && Number(devnetTransferSol) > 0
+        ? Number(Number(devnetTransferSol).toFixed(6))
+        : 0.02;
+
     const updated = markInvoicePaid(invoiceId, {
       signature: cleanSig,
       payerAddress: payerAddress ? assertValidSolanaAddress(payerAddress, 'payerAddress') : 'Verified Devnet Payer',
-      paySymbol: sanitizeText(paySymbol || 'SOL', 16).toUpperCase(),
+      merchantWallet: inv.merchantWallet,
+      paySymbol: cleanSymbol,
       payAmount: Number.isFinite(Number(payAmount)) && Number(payAmount) > 0 ? Number(payAmount) : null,
       usdcSettled: Number.isFinite(Number(usdcSettled)) && Number(usdcSettled) > 0 ? Number(usdcSettled) : null,
-      fiatDisplay: sanitizeText(fiatDisplay || `${inv.fiatAmount} ${inv.fiatCode}`, 48),
+      fiatDisplay: cleanFiatDisplay,
+      devnetTransferSol: safeDevnetSol,
+      memoText: cleanMemo,
+      solscanUrl: `https://solscan.io/tx/${cleanSig}?cluster=devnet`,
+      solanaExplorerUrl: `https://explorer.solana.com/tx/${cleanSig}?cluster=devnet`,
       demoMode: false,
       verification,
     });
@@ -381,11 +428,13 @@ app.get('/actions.json', (_req, res) => {
 
 app.get('/api/actions/pay/:id', async (req, res) => {
   try {
-    const inv = getInvoice(req.params.id);
+    const token = String(req.query.d || '');
+    const inv = getOrHydrateInvoice(req.params.id, token);
     if (!inv) return res.set(ACTIONS_HEADERS).status(404).json({ message: 'Invoice not found' });
 
     const fx = await convertFiatToUsdc(cg, inv.fiatAmount, inv.fiatCode, { appName: 'Talvo' });
     const baseUrl = getPublicBase(req);
+    const dSuffix = inv.shareToken ? `&d=${encodeURIComponent(inv.shareToken)}` : '';
 
     res.set(ACTIONS_HEADERS).json({
       type: 'action',
@@ -397,11 +446,11 @@ app.get('/api/actions/pay/:id', async (req, res) => {
         actions: [
           {
             label: `Pay in SOL (~${fx.settlement.solEquivalent} SOL)`,
-            href: `${baseUrl}/api/actions/pay/${inv.id}?symbol=SOL`,
+            href: `${baseUrl}/api/actions/pay/${inv.id}?symbol=SOL${dSuffix}`,
           },
           {
             label: `Verify & Pay (${fx.settlement.usdcAmount} USDC eq.)`,
-            href: `${baseUrl}/api/actions/pay/${inv.id}?symbol=USDC`,
+            href: `${baseUrl}/api/actions/pay/${inv.id}?symbol=USDC${dSuffix}`,
           },
         ],
       },
@@ -413,7 +462,7 @@ app.get('/api/actions/pay/:id', async (req, res) => {
 
 app.post('/api/actions/pay/:id', async (req, res) => {
   try {
-    const inv = getInvoice(req.params.id);
+    const inv = getOrHydrateInvoice(req.params.id, String(req.query.d || ''));
     if (!inv) return res.set(ACTIONS_HEADERS).status(404).json({ message: 'Invoice not found' });
     if (inv.status === 'PAID') return res.set(ACTIONS_HEADERS).status(409).json({ message: 'Invoice already paid' });
 

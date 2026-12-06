@@ -23,11 +23,17 @@ export const talvoApi = {
     return apiJson(`/api/fx-preview?${sp.toString()}`);
   },
   listInvoices: () => apiJson('/api/invoices'),
-  getInvoice: (id) => apiJson(`/api/invoices/${encodeURIComponent(id)}`),
+  getInvoice: (id, invoiceToken = '') => {
+    const sp = new URLSearchParams();
+    if (invoiceToken) sp.set('d', invoiceToken);
+    const qs = sp.toString();
+    return apiJson(`/api/invoices/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`);
+  },
   createInvoice: (payload) => apiJson('/api/invoices', { method: 'POST', body: JSON.stringify(payload) }),
-  getCheckoutQuote: ({ invoiceId, fiatAmount, fiatCode, payMint, strict = true }) => {
+  getCheckoutQuote: ({ invoiceId, invoiceToken = '', fiatAmount, fiatCode, payMint, strict = true }) => {
     const sp = new URLSearchParams();
     if (invoiceId) sp.set('invoiceId', invoiceId);
+    if (invoiceToken) sp.set('d', invoiceToken);
     if (fiatAmount) sp.set('fiatAmount', String(fiatAmount));
     if (fiatCode) sp.set('fiatCode', fiatCode);
     if (payMint) sp.set('payMint', payMint);

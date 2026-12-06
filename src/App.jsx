@@ -14,16 +14,57 @@ import { CheckoutView } from './components/CheckoutView.jsx';
 import { CreateInvoiceView } from './components/CreateInvoiceView.jsx';
 import { TokenCheckView } from './components/TokenCheckView.jsx';
 
+const LOCAL_INVOICES_KEY = 'talvo_local_invoices_v1';
+
+function loadLocalInvoices() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(LOCAL_INVOICES_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalInvoices(items) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LOCAL_INVOICES_KEY, JSON.stringify((items || []).slice(0, 20)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function mergeInvoices(serverList, localList) {
+  const byId = new Map();
+  for (const item of localList || []) {
+    if (item?.id) byId.set(item.id, item);
+  }
+  for (const item of serverList || []) {
+    if (!item?.id) continue;
+    const prev = byId.get(item.id);
+    // Preserve verified local receipt if Render spun down and reset server state
+    if (prev?.status === 'PAID' && prev?.receipt && item.status !== 'PAID') {
+      byId.set(item.id, { ...item, status: 'PAID', receipt: prev.receipt });
+    } else {
+      byId.set(item.id, item);
+    }
+  }
+  return [...byId.values()].sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
+}
+
 export default function App() {
   const initialRoute = parseTalvoRoute(window.location.pathname, window.location.search);
 
   const [tab, setTab] = useState(initialRoute.tab);
   const [config, setConfig] = useState(null);
-  const [invoices, setInvoices] = useState([]);
+  const [invoices, setInvoices] = useState(() => loadLocalInvoices());
   const [activeInvoiceId, setActiveInvoiceId] = useState(initialRoute.invoiceId);
+  const [activeInvoiceToken, setActiveInvoiceToken] = useState(initialRoute.invoiceToken || '');
   const [activePayMint, setActivePayMint] = useState(initialRoute.payMint);
   const [activeCheckMint, setActiveCheckMint] = useState(initialRoute.checkMint);
   const [createdInvoiceId, setCreatedInvoiceId] = useState(initialRoute.createdId);
+  const [createdInvoiceToken, setCreatedInvoiceToken] = useState(initialRoute.createdToken || '');
   const [wallet, setWallet] = useState(null);
   const [walletToast, setWalletToast] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -43,11 +84,13 @@ export default function App() {
       setTab(next.tab);
       if (next.tab === 'pay') {
         setActiveInvoiceId(next.invoiceId);
+        setActiveInvoiceToken(next.invoiceToken || '');
         setActivePayMint(next.payMint);
       } else if (next.tab === 'check') {
         setActiveCheckMint(next.checkMint);
       } else if (next.tab === 'create') {
         setCreatedInvoiceId(next.createdId);
+        setCreatedInvoiceToken(next.createdToken || '');
       }
     };
     window.addEventListener('popstate', handlePopState);
@@ -82,7 +125,11 @@ export default function App() {
     try {
       const res = await talvoApi.listInvoices();
       const list = res.invoices || [];
-      setInvoices(list);
+      setInvoices((prev) => {
+        const merged = mergeInvoices(list, prev);
+        saveLocalInvoices(merged);
+        return merged;
+      });
       return true;
     } catch {
       return false;
@@ -105,9 +152,11 @@ export default function App() {
     syncTalvoUrl({
       tab: nextTab,
       invoiceId: activeInvoiceId,
+      invoiceToken: activeInvoiceToken,
       payMint: activePayMint,
       checkMint: activeCheckMint,
       createdId: createdInvoiceId,
+      createdToken: createdInvoiceToken,
     });
   }
 
@@ -115,22 +164,30 @@ export default function App() {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
     const homeInvoiceId = invoices[0]?.id || 'london-coffee';
+    const homeToken = invoices[0]?.shareToken || '';
     setMobileMenuOpen(false);
     setTab('pay');
     setActiveInvoiceId(homeInvoiceId);
+    setActiveInvoiceToken(homeToken);
     setActivePayMint('');
-    syncTalvoUrl({ tab: 'pay', invoiceId: homeInvoiceId, payMint: '' });
+    syncTalvoUrl({ tab: 'pay', invoiceId: homeInvoiceId, invoiceToken: homeToken, payMint: '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function handleSelectInvoice(nextId) {
+    const found = invoices.find((i) => i.id === nextId);
+    const nextToken = found?.shareToken || '';
     setActiveInvoiceId(nextId);
-    syncTalvoUrl({ tab: 'pay', invoiceId: nextId, payMint: activePayMint });
+    setActiveInvoiceToken(nextToken);
+    syncTalvoUrl({ tab: 'pay', invoiceId: nextId, invoiceToken: nextToken, payMint: activePayMint });
   }
 
   function handlePayMintChange(nextMint) {
     setActivePayMint(nextMint);
-    syncTalvoUrl({ tab: 'pay', invoiceId: activeInvoiceId, payMint: nextMint }, { replace: true });
+    syncTalvoUrl(
+      { tab: 'pay', invoiceId: activeInvoiceId, invoiceToken: activeInvoiceToken, payMint: nextMint },
+      { replace: true }
+    );
   }
 
   function handleCheckMintChange(nextMint) {
@@ -138,9 +195,13 @@ export default function App() {
     syncTalvoUrl({ tab: 'check', checkMint: nextMint }, { replace: true });
   }
 
-  function handleCreatedInvoiceChange(nextCreatedId) {
+  function handleCreatedInvoiceChange(nextCreatedId, nextCreatedToken = '') {
     setCreatedInvoiceId(nextCreatedId || '');
-    syncTalvoUrl({ tab: 'create', createdId: nextCreatedId || '' }, { replace: true });
+    setCreatedInvoiceToken(nextCreatedToken || '');
+    syncTalvoUrl(
+      { tab: 'create', createdId: nextCreatedId || '', createdToken: nextCreatedToken || '' },
+      { replace: true }
+    );
   }
 
   async function handleConnectWallet() {
@@ -161,16 +222,37 @@ export default function App() {
     setWallet(null);
   }
 
+  function handleInvoiceSaved(newInvoice) {
+    if (!newInvoice?.id) return;
+    setInvoices((prev) => {
+      const next = [newInvoice, ...prev.filter((i) => i.id !== newInvoice.id)];
+      saveLocalInvoices(next);
+      return next;
+    });
+  }
+
   function handleInvoiceCreated(newInvoice) {
-    setInvoices((prev) => [newInvoice, ...prev.filter((i) => i.id !== newInvoice.id)]);
+    handleInvoiceSaved(newInvoice);
     setActiveInvoiceId(newInvoice.id);
+    setActiveInvoiceToken(newInvoice.shareToken || '');
     setCreatedInvoiceId('');
+    setCreatedInvoiceToken('');
     setTab('pay');
-    syncTalvoUrl({ tab: 'pay', invoiceId: newInvoice.id, payMint: activePayMint });
+    syncTalvoUrl({
+      tab: 'pay',
+      invoiceId: newInvoice.id,
+      invoiceToken: newInvoice.shareToken || '',
+      payMint: activePayMint,
+    });
   }
 
   function handleInvoicePaid(updated) {
-    setInvoices((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+    setInvoices((prev) => {
+      const exists = prev.some((i) => i.id === updated.id);
+      const next = exists ? prev.map((i) => (i.id === updated.id ? updated : i)) : [updated, ...prev];
+      saveLocalInvoices(next);
+      return next;
+    });
   }
 
   const navTabs = [
@@ -291,6 +373,7 @@ export default function App() {
             config={config}
             invoices={invoices}
             activeInvoiceId={activeInvoiceId}
+            activeInvoiceToken={activeInvoiceToken}
             initialPayMint={activePayMint}
             onPayMintChange={handlePayMintChange}
             onSelectInvoice={handleSelectInvoice}
@@ -304,8 +387,10 @@ export default function App() {
             config={config}
             wallet={wallet}
             initialCreatedId={createdInvoiceId}
+            initialCreatedToken={createdInvoiceToken}
             onConnectWallet={handleConnectWallet}
             onCreatedIdChange={handleCreatedInvoiceChange}
+            onInvoiceSaved={handleInvoiceSaved}
             onCreated={handleInvoiceCreated}
           />
         )}

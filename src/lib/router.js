@@ -9,9 +9,11 @@ export function parseTalvoRoute(pathname = '/', search = '') {
     return {
       tab: 'pay',
       invoiceId: decodeURIComponent(payMatch[1]),
+      invoiceToken: params.get('d') || '',
       payMint: params.get('payMint') || '',
       checkMint: '',
       createdId: '',
+      createdToken: '',
       needsNormalize: false,
     };
   }
@@ -20,9 +22,11 @@ export function parseTalvoRoute(pathname = '/', search = '') {
     return {
       tab: 'create',
       invoiceId: DEFAULT_INVOICE_ID,
+      invoiceToken: '',
       payMint: '',
       checkMint: '',
       createdId: params.get('created') || '',
+      createdToken: params.get('d') || '',
       needsNormalize: false,
     };
   }
@@ -31,9 +35,11 @@ export function parseTalvoRoute(pathname = '/', search = '') {
     return {
       tab: 'check',
       invoiceId: DEFAULT_INVOICE_ID,
+      invoiceToken: '',
       payMint: '',
       checkMint: params.get('mint') || params.get('checkMint') || '',
       createdId: '',
+      createdToken: '',
       needsNormalize: false,
     };
   }
@@ -44,9 +50,11 @@ export function parseTalvoRoute(pathname = '/', search = '') {
     return {
       tab: 'check',
       invoiceId: DEFAULT_INVOICE_ID,
+      invoiceToken: '',
       payMint: '',
       checkMint: legacyMint,
       createdId: '',
+      createdToken: '',
       needsNormalize: true,
     };
   }
@@ -56,9 +64,11 @@ export function parseTalvoRoute(pathname = '/', search = '') {
     return {
       tab: 'pay',
       invoiceId: legacyInvoice,
+      invoiceToken: params.get('d') || '',
       payMint: params.get('payMint') || '',
       checkMint: '',
       createdId: '',
+      createdToken: '',
       needsNormalize: true,
     };
   }
@@ -66,17 +76,28 @@ export function parseTalvoRoute(pathname = '/', search = '') {
   return {
     tab: 'pay',
     invoiceId: DEFAULT_INVOICE_ID,
+    invoiceToken: params.get('d') || '',
     payMint: params.get('payMint') || '',
     checkMint: '',
     createdId: '',
+    createdToken: '',
     needsNormalize: false,
   };
 }
 
-export function buildTalvoUrl({ tab = 'pay', invoiceId = DEFAULT_INVOICE_ID, payMint = '', checkMint = '', createdId = '' }) {
+export function buildTalvoUrl({
+  tab = 'pay',
+  invoiceId = DEFAULT_INVOICE_ID,
+  invoiceToken = '',
+  payMint = '',
+  checkMint = '',
+  createdId = '',
+  createdToken = '',
+}) {
   if (tab === 'create') {
     const sp = new URLSearchParams();
     if (createdId) sp.set('created', createdId);
+    if (createdId && createdToken) sp.set('d', createdToken);
     const qs = sp.toString();
     return qs ? `/create?${qs}` : '/create';
   }
@@ -88,6 +109,7 @@ export function buildTalvoUrl({ tab = 'pay', invoiceId = DEFAULT_INVOICE_ID, pay
   }
   const sp = new URLSearchParams();
   if (payMint) sp.set('payMint', payMint);
+  if (invoiceToken) sp.set('d', invoiceToken);
   const qs = sp.toString();
   const safeId = encodeURIComponent(invoiceId || DEFAULT_INVOICE_ID);
   return qs ? `/pay/${safeId}?${qs}` : `/pay/${safeId}`;

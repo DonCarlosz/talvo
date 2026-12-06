@@ -1,6 +1,13 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PublicKey } from '@solana/web3.js';
 import { SUPPORTED_FIAT_CURRENCIES, sanitizeText } from './qelvo/index.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = path.resolve(__dirname, '../data');
+const STORE_PATH = path.join(DATA_DIR, 'invoices.json');
 
 const SUPPORTED_FIAT_SET = new Set(SUPPORTED_FIAT_CURRENCIES.map((c) => c.code));
 const PRESET_INVOICE_IDS = new Set(['lagos-brand-kit', 'london-coffee', 'berlin-design']);
@@ -11,8 +18,12 @@ export const DEMO_MERCHANT_WALLET = 'vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg
 
 const invoices = new Map();
 
-function seedInvoices() {
-  const presets = [
+export function isPresetInvoice(id) {
+  return PRESET_INVOICE_IDS.has(String(id || ''));
+}
+
+function getPresetList() {
+  return [
     {
       id: 'lagos-brand-kit',
       merchantName: 'Kora Creative Studio',
@@ -53,17 +64,132 @@ function seedInvoices() {
       receipt: null,
     },
   ];
-  for (const inv of presets) invoices.set(inv.id, inv);
 }
 
-seedInvoices();
+function saveStoreToDisk() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const serialized = JSON.stringify([...invoices.values()], null, 2);
+    fs.writeFileSync(STORE_PATH, serialized, 'utf8');
+  } catch {
+    // Non-fatal in read-only or ephemeral container environments
+  }
+}
+
+function loadStoreFromDisk() {
+  for (const preset of getPresetList()) {
+    invoices.set(preset.id, preset);
+  }
+  try {
+    if (!fs.existsSync(STORE_PATH)) return;
+    const raw = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
+    if (!Array.isArray(raw)) return;
+    for (const item of raw.slice(0, MAX_STORED_INVOICES)) {
+      if (item && typeof item === 'object' && typeof item.id === 'string' && item.id.length <= 48) {
+        invoices.set(item.id, item);
+      }
+    }
+  } catch {
+    // Ignore corrupt local cache and keep seeded presets
+  }
+}
+
+loadStoreFromDisk();
+
+/**
+ * Encodes a custom invoice into a compact URL-safe token so shared payment links
+ * and Solana Blinks survive Render Free tier spin-downs with zero external DB required.
+ */
+export function encodeInvoiceSnapshot(inv) {
+  if (!inv || isPresetInvoice(inv.id)) return '';
+  const compact = {
+    id: String(inv.id).slice(0, 40),
+    m: String(inv.merchantName || '').slice(0, 60),
+    c: String(inv.merchantCity || 'Global').slice(0, 40),
+    t: String(inv.itemTitle || '').slice(0, 80),
+    a: Number(inv.fiatAmount),
+    f: String(inv.fiatCode || 'USD').toUpperCase(),
+    w: String(inv.merchantWallet || DEMO_MERCHANT_WALLET),
+    s: inv.strictSafety ? 1 : 0,
+    ts: inv.createdAt || new Date().toISOString(),
+  };
+  return Buffer.from(JSON.stringify(compact), 'utf8').toString('base64url');
+}
+
+export function decodeInvoiceSnapshot(token) {
+  if (!token || typeof token !== 'string' || token.length > 1024) return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(token)) return null;
+  try {
+    const json = Buffer.from(token, 'base64url').toString('utf8');
+    if (json.length > 1024) return null;
+    const raw = JSON.parse(json);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+
+    const id = sanitizeText(raw.id || '', 40);
+    if (!id || !/^[a-z0-9-]+$/i.test(id)) return null;
+
+    const amount = Number(raw.a);
+    if (!Number.isFinite(amount) || amount < 0.01 || amount > 100_000_000) return null;
+
+    const fiatCode = String(raw.f || '').toUpperCase();
+    if (!SUPPORTED_FIAT_SET.has(fiatCode)) return null;
+
+    const cleanWallet = String(raw.w || '').trim();
+    new PublicKey(cleanWallet);
+
+    return {
+      id,
+      merchantName: sanitizeText(raw.m || 'Talvo Merchant', 60) || 'Talvo Merchant',
+      merchantCity: sanitizeText(raw.c || 'Global', 40) || 'Global',
+      itemTitle: sanitizeText(raw.t || 'Payment Request', 80) || 'Payment Request',
+      fiatAmount: Number(amount.toFixed(2)),
+      fiatCode,
+      merchantWallet: cleanWallet,
+      strictSafety: raw.s !== 0,
+      status: 'OPEN',
+      createdAt: sanitizeText(raw.ts || new Date().toISOString(), 40) || new Date().toISOString(),
+      receipt: null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function attachShareToken(inv) {
+  if (!inv) return null;
+  const shareToken = encodeInvoiceSnapshot(inv);
+  return shareToken ? { ...inv, shareToken } : { ...inv, shareToken: '' };
+}
 
 export function listInvoices() {
-  return [...invoices.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  return [...invoices.values()]
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .map(attachShareToken);
 }
 
 export function getInvoice(id) {
-  return invoices.get(id) || null;
+  const inv = invoices.get(id);
+  return inv ? attachShareToken(inv) : null;
+}
+
+export function getOrHydrateInvoice(id, encodedToken = '') {
+  const existing = invoices.get(id);
+  if (existing) return attachShareToken(existing);
+
+  const hydrated = decodeInvoiceSnapshot(encodedToken);
+  if (!hydrated || (id && hydrated.id !== id)) return null;
+
+  if (invoices.size >= MAX_STORED_INVOICES) {
+    for (const existingId of invoices.keys()) {
+      if (!PRESET_INVOICE_IDS.has(existingId)) {
+        invoices.delete(existingId);
+        break;
+      }
+    }
+  }
+  invoices.set(hydrated.id, hydrated);
+  saveStoreToDisk();
+  return attachShareToken(hydrated);
 }
 
 export function createInvoice({
@@ -127,7 +253,8 @@ export function createInvoice({
     receipt: null,
   };
   invoices.set(id, inv);
-  return inv;
+  saveStoreToDisk();
+  return attachShareToken(inv);
 }
 
 export function markInvoicePaid(id, receipt) {
@@ -142,5 +269,6 @@ export function markInvoicePaid(id, receipt) {
     },
   };
   invoices.set(id, updated);
-  return updated;
+  saveStoreToDisk();
+  return attachShareToken(updated);
 }

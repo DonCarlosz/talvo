@@ -9,8 +9,10 @@ export function CreateInvoiceView({
   config,
   wallet,
   initialCreatedId = '',
+  initialCreatedToken = '',
   onConnectWallet,
   onCreatedIdChange,
+  onInvoiceSaved,
   onCreated,
 }) {
   const [merchantName, setMerchantName] = useState('Adaora Studio');
@@ -36,29 +38,29 @@ export function CreateInvoiceView({
     }
   }, [wallet?.publicKey]);
 
-  // Restore recently created invoice if user refreshes on /create?created=<id>
+  // Restore recently created invoice if user refreshes on /create?created=<id>&d=<token>
   useEffect(() => {
     if (!initialCreatedId || created?.invoice?.id === initialCreatedId) return;
     let cancelled = false;
     talvoApi
-      .getInvoice(initialCreatedId)
+      .getInvoice(initialCreatedId, initialCreatedToken)
       .then((data) => {
         if (!cancelled && data?.invoice) setCreated(data);
       })
       .catch(() => {
-        if (!cancelled) onCreatedIdChange?.('');
+        if (!cancelled) onCreatedIdChange?.('', '');
       });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialCreatedId]);
+  }, [initialCreatedId, initialCreatedToken]);
 
   const fetchLivePreview = async ({ silent = false } = {}) => {
     const reqId = ++fxReqRef.current;
     try {
       if (created?.invoice?.id) {
-        const fresh = await talvoApi.getInvoice(created.invoice.id);
+        const fresh = await talvoApi.getInvoice(created.invoice.id, created.invoice.shareToken || initialCreatedToken);
         if (reqId !== fxReqRef.current) return false;
         setCreated(fresh);
         if (!silent) livePoll.markUpdated();
@@ -111,7 +113,8 @@ export function CreateInvoiceView({
         strictSafety,
       });
       setCreated(data);
-      onCreatedIdChange?.(data.invoice.id);
+      onInvoiceSaved?.(data.invoice);
+      onCreatedIdChange?.(data.invoice.id, data.invoice.shareToken || '');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -119,7 +122,11 @@ export function CreateInvoiceView({
     }
   }
 
-  const checkoutShareUrl = created ? `${window.location.origin}/pay/${created.invoice.id}` : '';
+  const checkoutShareUrl = created
+    ? `${window.location.origin}/pay/${created.invoice.id}${
+        created.invoice.shareToken ? `?d=${encodeURIComponent(created.invoice.shareToken)}` : ''
+      }`
+    : '';
 
   function copyShareLink() {
     if (!checkoutShareUrl) return;
@@ -345,7 +352,7 @@ export function CreateInvoiceView({
                   Open Live Checkout
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={copyShareLink}
@@ -355,12 +362,12 @@ export function CreateInvoiceView({
                     {copiedUrl ? 'Link Copied' : 'Copy Pay Link'}
                   </button>
                   <a
-                    href={created.blinkActionUrl}
+                    href={created.dialToBlinkUrl || created.blinkActionUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#DCE7E3] bg-white px-3 py-2.5 font-mono text-[11px] font-semibold text-[#0F1F1C] hover:border-[#059669]"
+                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#059669]/40 bg-[#ECF4F1] px-3 py-2.5 text-xs font-bold text-[#059669] hover:bg-[#DCECE6]"
                   >
-                    Blink Action
+                    Preview on dial.to
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
@@ -368,7 +375,7 @@ export function CreateInvoiceView({
                   type="button"
                   onClick={() => {
                     setCreated(null);
-                    onCreatedIdChange?.('');
+                    onCreatedIdChange?.('', '');
                   }}
                   className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#DCE7E3] bg-white px-3.5 py-2 text-xs font-semibold text-[#526863] hover:border-[#059669] hover:text-[#0F1F1C] cursor-pointer"
                 >

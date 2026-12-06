@@ -24,6 +24,7 @@ export function CheckoutView({
   config,
   invoices,
   activeInvoiceId,
+  activeInvoiceToken = '',
   initialPayMint = '',
   onPayMintChange,
   onSelectInvoice,
@@ -47,11 +48,14 @@ export function CheckoutView({
   const quoteReqIdRef = useRef(0);
   const prevPriceRef = useRef(null);
 
+  const localInvoice = invoices.find((i) => i.id === activeInvoiceId);
+  const resolvedToken = activeInvoiceToken || localInvoice?.shareToken || '';
+
   useEffect(() => {
     if (!activeInvoiceId) return;
     let cancelled = false;
     talvoApi
-      .getInvoice(activeInvoiceId)
+      .getInvoice(activeInvoiceId, resolvedToken)
       .then((data) => {
         if (!cancelled) setInvoiceBundle(data);
       })
@@ -61,9 +65,13 @@ export function CheckoutView({
     return () => {
       cancelled = true;
     };
-  }, [activeInvoiceId]);
+  }, [activeInvoiceId, resolvedToken]);
 
-  const inv = invoiceBundle?.invoice;
+  const serverInv = invoiceBundle?.invoice;
+  const inv =
+    serverInv && serverInv.status !== 'PAID' && localInvoice?.status === 'PAID' && localInvoice?.receipt
+      ? { ...serverInv, status: 'PAID', receipt: localInvoice.receipt }
+      : serverInv || localInvoice || null;
 
   async function loadQuote(mint = selectedMint, { silent = false } = {}) {
     if (!activeInvoiceId || !mint) return false;
@@ -76,8 +84,8 @@ export function CheckoutView({
     }
     try {
       const [data, freshBundle] = await Promise.all([
-        talvoApi.getCheckoutQuote({ invoiceId: activeInvoiceId, payMint: mint }),
-        silent ? talvoApi.getInvoice(activeInvoiceId).catch(() => null) : Promise.resolve(null),
+        talvoApi.getCheckoutQuote({ invoiceId: activeInvoiceId, invoiceToken: resolvedToken, payMint: mint }),
+        silent ? talvoApi.getInvoice(activeInvoiceId, resolvedToken).catch(() => null) : Promise.resolve(null),
       ]);
       if (reqId !== quoteReqIdRef.current) return false;
 
@@ -170,6 +178,7 @@ export function CheckoutView({
       const fiatDisplay = `${quoteData.fx.fiat.symbol}${inv.fiatAmount.toLocaleString()} ${inv.fiatCode}`;
       const prepared = await talvoApi.prepareSettlement({
         invoiceId: inv.id,
+        invoiceToken: resolvedToken || inv.shareToken || '',
         payerAddress: activeWallet.publicKey,
         paySymbol: quoteData.payAmount.symbol,
         fiatDisplay,
@@ -180,12 +189,15 @@ export function CheckoutView({
 
       const confirmed = await talvoApi.confirmSettlement({
         invoiceId: inv.id,
+        invoiceToken: resolvedToken || inv.shareToken || '',
         signature,
         payerAddress: activeWallet.publicKey,
         paySymbol: quoteData.payAmount.symbol,
         payAmount: quoteData.payAmount.amount,
         usdcSettled: quoteData.fx.settlement.usdcAmount,
         fiatDisplay,
+        devnetTransferSol: prepared.devnetTransferSol,
+        memoText: prepared.memoText,
         demoMode: false,
       });
 
@@ -208,7 +220,14 @@ export function CheckoutView({
   const popularTokens = config?.popularTokens || [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Clear Plain-English Page Context Banner */}
+      <div className="rounded-2xl border border-[#DCE7E3] bg-white px-4 py-3 text-xs text-[#3B524D] sm:px-5">
+        <span className="font-bold text-[#0F1F1C]">Pay-With-Any-Token Merchant Checkout:</span>{' '}
+        Pick any Solana token below to pay a merchant&apos;s local fiat bill. Talvo verifies live CoinGecko FX rates,
+        checks token safety before checkout, and stamps the verified quote onto Solana Devnet.
+      </div>
+
       {/* Live Invoice Switcher Bar + Async Live Price Pulse */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -368,6 +387,18 @@ export function CheckoutView({
                     any Solana Pay mobile wallet. FX rates refresh live from CoinGecko API.
                   </p>
                   <div className="flex flex-wrap gap-2">
+                    {invoiceBundle.dialToBlinkUrl && (
+                      <a
+                        href={invoiceBundle.dialToBlinkUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#047857]"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Preview Live Blink on dial.to
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
                     <button
                       type="button"
                       onClick={handleCopyBlink}
@@ -381,7 +412,7 @@ export function CheckoutView({
                       ) : (
                         <>
                           <Sparkles className="h-3.5 w-3.5" />
-                          Copy Solana Blink URL
+                          Copy Blink URL
                         </>
                       )}
                     </button>
@@ -391,7 +422,7 @@ export function CheckoutView({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 rounded-xl border border-[#DCE7E3] bg-white px-3 py-2 font-mono text-[11px] font-semibold text-[#0F1F1C] hover:border-[#059669]"
                     >
-                      Inspect Action JSON
+                      Action JSON
                       <ExternalLink className="h-3 w-3" />
                     </a>
                     <a
@@ -413,24 +444,88 @@ export function CheckoutView({
         {/* RIGHT COLUMN (5/12): Live Safety Shield, Verified Quote & Pay Action */}
         <div className="space-y-5 lg:col-span-5">
           {inv?.status === 'PAID' && inv.receipt ? (
-            <div className="mint-card rounded-3xl p-6 text-center space-y-3">
-              <CheckCircle2 className="mx-auto h-12 w-12 text-[#059669]" />
-              <h2 className="text-xl font-extrabold text-[#0F1F1C]">Payment Verified on Solana Devnet</h2>
-              <p className="text-sm text-[#526863]">
-                {inv.receipt.fiatDisplay} settled as{' '}
-                <span className="font-mono font-bold text-[#0F1F1C]">${inv.receipt.usdcSettled} USDC</span> eq. via{' '}
-                <span className="font-semibold text-[#0F1F1C]">{inv.receipt.paySymbol}</span>.
-              </p>
+            <div className="mint-card rounded-3xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#ECF4F1] text-[#059669]">
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <div>
+                  <span className="inline-block rounded-full bg-[#059669] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide text-white">
+                    Verified on Solana Devnet
+                  </span>
+                  <h2 className="mt-1 text-lg font-extrabold text-[#0F1F1C]">
+                    What Just Happened On-Chain
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#526863]">
+                    {inv.receipt.fiatDisplay} settled as{' '}
+                    <span className="font-mono font-bold text-[#0F1F1C]">
+                      ${Number(inv.receipt.usdcSettled || 0).toFixed(2)} USDC
+                    </span>{' '}
+                    quoted via <span className="font-semibold text-[#0F1F1C]">{inv.receipt.paySymbol}</span>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 rounded-2xl border border-[#DCE7E3] bg-[#F6F9F8] p-4 text-xs">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-semibold text-[#526863]">1. Devnet SOL Transfer</span>
+                  <span className="text-right font-mono font-bold text-[#0F1F1C]">
+                    {inv.receipt.devnetTransferSol ?? 0.02} SOL sent
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-[#526863]">
+                  Your wallet sent a real Devnet test transfer (capped at 0.02 SOL so faucet balances last) directly to
+                  the merchant wallet{' '}
+                  <span className="font-mono font-semibold text-[#0F1F1C]">
+                    {shortAddress(inv.receipt.merchantWallet || inv.merchantWallet)}
+                  </span>
+                  .
+                </p>
+
+                <div className="border-t border-[#DCE7E3] pt-2.5">
+                  <div className="font-semibold text-[#526863]">2. Permanent On-Chain Solana Memo</div>
+                  <p className="mt-0.5 text-[11px] text-[#526863]">
+                    The same transaction stamped the exact CoinGecko fiat amount, payment token, and USDC settlement
+                    quote permanently into the Solana ledger:
+                  </p>
+                  <code className="mt-1.5 block break-all rounded-lg border border-[#DCE7E3] bg-white px-2.5 py-1.5 font-mono text-[10px] text-[#0F1F1C]">
+                    {inv.receipt.memoText || `TALVO|inv:${inv.id}|fiat:${inv.receipt.fiatDisplay}|pay:${inv.receipt.paySymbol}|settle:USDC`}
+                  </code>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DCE7E3] pt-2.5 text-[11px]">
+                  <span className="font-semibold text-[#526863]">3. Devnet RPC Confirmation</span>
+                  <span className="font-mono font-bold text-[#059669]">
+                    {inv.receipt.verification?.confirmationStatus || 'confirmed'}
+                    {inv.receipt.verification?.slot ? ` · Slot #${inv.receipt.verification.slot.toLocaleString()}` : ''}
+                  </span>
+                </div>
+              </div>
+
               {inv.receipt.signature && (
-                <a
-                  href={`https://solscan.io/tx/${inv.receipt.signature}?cluster=devnet`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#059669] px-5 py-2.5 font-mono text-xs font-semibold text-white hover:bg-[#047857]"
-                >
-                  View Solscan Receipt ({shortAddress(inv.receipt.signature)})
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <a
+                    href={inv.receipt.solscanUrl || `https://solscan.io/tx/${inv.receipt.signature}?cluster=devnet`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2.5 font-mono text-xs font-semibold text-white transition hover:bg-[#047857]"
+                  >
+                    View on Solscan
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                  <a
+                    href={
+                      inv.receipt.solanaExplorerUrl ||
+                      `https://explorer.solana.com/tx/${inv.receipt.signature}?cluster=devnet`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#DCE7E3] bg-white px-4 py-2.5 font-mono text-xs font-semibold text-[#0F1F1C] transition hover:border-[#059669]"
+                  >
+                    Solana Explorer
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
               )}
             </div>
           ) : (
