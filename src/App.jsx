@@ -262,68 +262,61 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#F5F8F7] text-[#0B1F1A]">
-      {/* Crisp Flat Consumer Fintech Navbar (Zero Shadows, Porcelain Mint + Deep Forest) */}
-      <header className="sticky top-0 z-30 border-b border-[#D9E5E0] bg-white">
-        <div className="mx-auto flex h-14 w-full max-w-[1320px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-6">
-            <a
-              href="/pay/london-coffee"
-              onClick={handleLogoHome}
-              className="group flex shrink-0 items-center gap-2.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
-              title="Return to Talvo Checkout"
-            >
-              <img
-                src="/talvo-blink-icon.svg"
-                alt="Talvo"
-                className="h-8 w-8 rounded-lg transition-transform group-hover:scale-[1.03] sm:h-9 sm:w-9"
-              />
-              <span className="text-[19px] font-extrabold tracking-[-0.03em] text-[#0B1F1A]">Talvo</span>
-            </a>
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#F6F9F8] text-[#0F1F1C]">
+      {/* Compact Porcelain Mint Navbar */}
+      <header className="sticky top-0 z-30 border-b border-[#DCE7E3] bg-white">
+        <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center justify-between gap-2 px-3.5 sm:h-16 sm:px-6 lg:px-10">
+          <a
+            href="/pay/london-coffee"
+            onClick={handleLogoHome}
+            className="group flex shrink-0 items-center gap-2.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
+            title="Return to Talvo Checkout"
+          >
+            <img
+              src="/talvo-blink-icon.svg"
+              alt="Talvo"
+              className="h-8 w-8 rounded-lg transition-transform group-hover:scale-[1.03] sm:h-9 sm:w-9"
+            />
+            <span className="text-lg font-extrabold tracking-tight text-[#0F1F1C]">Talvo</span>
+          </a>
 
-            <div className="hidden h-5 w-px bg-[#E1ECE7] md:block" />
-
-            <nav className="hidden items-center gap-1 md:flex">
-              {navTabs.map(({ id, label, Icon }) => {
-                const active = tab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => navigateToTab(id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-bold transition cursor-pointer ${
-                      active
-                        ? 'bg-[#EBF5F1] text-[#0B1F1A]'
-                        : 'text-[#526863] hover:bg-[#F5F8F7] hover:text-[#0B1F1A]'
-                    }`}
-                  >
-                    <Icon className={`h-3.5 w-3.5 ${active ? 'text-[#059669]' : 'text-[#6C827C]'}`} />
-                    {label}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
+          <nav className="hidden items-center rounded-2xl border border-[#DCE7E3] bg-[#F6F9F8] p-1 md:flex">
+            {navTabs.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => navigateToTab(id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  tab === id
+                    ? 'bg-[#059669] text-white'
+                    : 'text-[#526863] hover:bg-[#ECF4F1] hover:text-[#0F1F1C]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </button>
+            ))}
+          </nav>
 
           <div className="flex shrink-0 items-center gap-2">
             {wallet ? (
               <button
                 type="button"
                 onClick={handleDisconnectWallet}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#BFE0D3] bg-[#EBF5F1] px-3 py-1.5 font-mono text-xs font-semibold text-[#0B1F1A] transition hover:border-[#059669] sm:px-3.5 sm:py-2 cursor-pointer"
-                title="Click to disconnect Solana wallet"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#059669]/30 bg-[#ECF4F1] px-2.5 py-1.5 font-mono text-xs font-semibold text-[#0F1F1C] hover:bg-[#DCECE6] sm:px-3.5 sm:py-2 cursor-pointer"
+                title="Click to disconnect"
               >
                 <span className="h-2 w-2 rounded-full bg-[#059669]" />
                 <span>{shortAddress(wallet.publicKey)}</span>
-                <LogOut className="hidden h-3 w-3 text-[#526863] sm:inline" />
+                <LogOut className="hidden h-3 w-3 opacity-60 sm:inline" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleConnectWallet}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B1F1A] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#16342C] sm:px-4 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE7E3] bg-white px-3 py-1.5 text-xs font-bold text-[#0F1F1C] transition hover:border-[#059669] hover:bg-[#ECF4F1] sm:px-4 sm:py-2 cursor-pointer"
               >
-                <Wallet className="h-3.5 w-3.5 text-[#34D399]" />
+                <Wallet className="h-3.5 w-3.5 text-[#059669]" />
                 <span className="sm:hidden">Connect</span>
                 <span className="hidden sm:inline">Connect Wallet</span>
               </button>
@@ -334,7 +327,7 @@ export default function App() {
               aria-label="Toggle navigation menu"
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#D9E5E0] bg-white text-[#0B1F1A] transition hover:border-[#059669] md:hidden cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#DCE7E3] bg-white text-[#0F1F1C] transition hover:border-[#059669] md:hidden cursor-pointer"
             >
               {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -343,41 +336,38 @@ export default function App() {
 
         {/* Clean Collapsible Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="border-t border-[#D9E5E0] bg-white px-4 py-3 md:hidden">
+          <div className="border-t border-[#DCE7E3] bg-white px-3.5 py-3 md:hidden">
             <nav className="grid grid-cols-1 gap-1.5">
-              {navTabs.map(({ id, label, Icon }) => {
-                const active = tab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => navigateToTab(id)}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
-                      active
-                        ? 'bg-[#EBF5F1] text-[#0B1F1A]'
-                        : 'bg-[#F5F8F7] text-[#3B524D] hover:bg-[#EBF5F1]'
-                    }`}
-                  >
-                    <Icon className={`h-4 w-4 ${active ? 'text-[#059669]' : 'text-[#526863]'}`} />
-                    {label}
-                  </button>
-                );
-              })}
+              {navTabs.map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => navigateToTab(id)}
+                  className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
+                    tab === id
+                      ? 'bg-[#059669] text-white'
+                      : 'bg-[#F6F9F8] text-[#3B524D] hover:bg-[#ECF4F1]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              ))}
             </nav>
           </div>
         )}
       </header>
 
       {walletToast && (
-        <div className="mx-auto mt-3 w-full max-w-[1320px] px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto mt-3 w-full max-w-[1440px] px-3.5 sm:px-6 lg:px-10">
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
             {walletToast}
           </div>
         </div>
       )}
 
-      {/* Balanced Consumer Fintech Workspace */}
-      <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+      {/* Full-Width Responsive Workspace */}
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-3.5 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
         {tab === 'pay' && (
           <CheckoutView
             config={config}
@@ -413,12 +403,12 @@ export default function App() {
         )}
       </main>
 
-      {/* Clean Persistent Footer with Mandatory CoinGecko Attribution */}
-      <footer className="border-t border-[#D9E5E0] bg-white py-5">
-        <div className="mx-auto w-full max-w-[1320px] px-4 text-xs text-[#526863] sm:px-6 lg:px-8">
+      {/* Full-Width Persistent Footer with Mandatory CoinGecko Attribution */}
+      <footer className="border-t border-[#DCE7E3] bg-white py-6">
+        <div className="mx-auto w-full max-w-[1440px] px-4 text-xs text-[#526863] sm:px-6 lg:px-10">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="font-bold text-[#0B1F1A]">Talvo</span>
+              <span className="font-bold text-[#0F1F1C]">Talvo</span>
               <span>·</span>
               <span>Part of the open-source Qelvo Solana ecosystem</span>
             </div>
@@ -431,12 +421,12 @@ export default function App() {
               >
                 Data by CoinGecko API
               </a>
-              <span className="text-[#D9E5E0]">·</span>
+              <span className="text-[#DCE7E3]">·</span>
               <a
                 href="https://www.geckoterminal.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-[#0B1F1A]"
+                className="hover:text-[#0F1F1C]"
               >
                 GeckoTerminal
               </a>
