@@ -252,7 +252,7 @@ export function CheckoutView({
         <div className="space-y-6 lg:col-span-7">
           <div className="mint-card overflow-hidden rounded-3xl">
             {/* Merchant Header */}
-            <div className="border-b border-[#DCE7E3] bg-[#ECF4F1]/65 px-6 py-5">
+            <div className="border-b border-[#DCE7E3] bg-[#ECF4F1]/65 px-4 py-4 sm:px-6 sm:py-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#059669] text-sm font-extrabold text-white shadow-xs">

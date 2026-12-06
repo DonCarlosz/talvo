@@ -1,12 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="30" fill="#0F172A"/>
-  <rect x="14" y="14" width="100" height="100" rx="22" fill="url(#g)" fill-opacity="0.16" stroke="#10B981" stroke-width="2.5"/>
-  <path d="M36 44H92V56H71V90H57V56H36V44Z" fill="#FAF9F6"/>
-  <circle cx="88" cy="84" r="10" fill="#10B981"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="g" x1="14" y1="14" x2="114" y2="114" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#10B981"/>
-      <stop offset="1" stop-color="#0EA5E9"/>
+    <linearGradient id="talvoBg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#047857"/>
+      <stop offset="55%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="talvoRibbon" x1="16" y1="18" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#D1FAE5"/>
+    </linearGradient>
+    <linearGradient id="talvoAccent" x1="30" y1="30" x2="49" y2="49" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6EE7B7"/>
+      <stop offset="100%" stop-color="#34D399"/>
     </linearGradient>
   </defs>
+  <rect width="64" height="64" rx="16" fill="url(#talvoBg)"/>
+  <rect x="1" y="1" width="62" height="62" rx="15" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.5"/>
+  <!-- Architectural Talvo T-Flow Ribbon -->
+  <path d="M16 20.5C16 18.843 17.343 17.5 19 17.5H47.5L42.8 25.5H20C17.791 25.5 16 23.709 16 21.5V20.5Z" fill="url(#talvoRibbon)"/>
+  <path d="M27.5 29H36.5V44.5C36.5 46.709 34.709 48.5 32.5 48.5H27.5V29Z" fill="url(#talvoRibbon)"/>
+  <!-- Settlement speed accent chevron -->
+  <path d="M39.5 31.5H48L43.2 39.5H39.5V31.5Z" fill="url(#talvoAccent)"/>
 </svg>

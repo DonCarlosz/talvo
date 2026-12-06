@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CreditCard, LogOut, PlusCircle, ShieldCheck, Wallet } from 'lucide-react';
+import { CreditCard, LogOut, Menu, PlusCircle, ShieldCheck, Wallet, X } from 'lucide-react';
 import { talvoApi } from './lib/api.js';
 import { useLivePolling } from './lib/useLivePolling.js';
 import {
@@ -26,6 +26,7 @@ export default function App() {
   const [createdInvoiceId, setCreatedInvoiceId] = useState(initialRoute.createdId);
   const [wallet, setWallet] = useState(null);
   const [walletToast, setWalletToast] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Normalize legacy deep links (?checkMint=...) to canonical routes without losing view context
   useEffect(() => {
@@ -99,6 +100,7 @@ export default function App() {
   });
 
   function navigateToTab(nextTab) {
+    setMobileMenuOpen(false);
     setTab(nextTab);
     syncTalvoUrl({
       tab: nextTab,
@@ -107,6 +109,18 @@ export default function App() {
       checkMint: activeCheckMint,
       createdId: createdInvoiceId,
     });
+  }
+
+  function handleLogoHome(e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    const homeInvoiceId = invoices[0]?.id || 'london-coffee';
+    setMobileMenuOpen(false);
+    setTab('pay');
+    setActiveInvoiceId(homeInvoiceId);
+    setActivePayMint('');
+    syncTalvoUrl({ tab: 'pay', invoiceId: homeInvoiceId, payMint: '' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function handleSelectInvoice(nextId) {
@@ -159,37 +173,38 @@ export default function App() {
     setInvoices((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
   }
 
-  return (
-    <div className="min-h-screen flex flex-col bg-[#F6F9F8] text-[#0F1F1C]">
-      {/* Full-Width Responsive Porcelain Mint Navbar */}
-      <header className="sticky top-0 z-30 border-b border-[#DCE7E3] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-10">
-          <div className="flex items-center gap-3">
-            <img src="/talvo-blink-icon.svg" alt="Talvo" className="h-9 w-9 rounded-xl shadow-xs" />
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-lg font-extrabold tracking-tight text-[#0F1F1C]">Talvo</span>
-                <span className="hidden rounded-full bg-[#ECF4F1] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#059669] sm:inline-block">
-                  Solana Pay · Any Token
-                </span>
-              </div>
-              <p className="hidden text-[11px] text-[#526863] md:block">
-                Multi-fiat checkout with RWA-aware token safety shield
-              </p>
-            </div>
-          </div>
+  const navTabs = [
+    { id: 'pay', label: 'Pay', Icon: CreditCard },
+    { id: 'create', label: 'Create Link', Icon: PlusCircle },
+    { id: 'check', label: 'Token Check', Icon: ShieldCheck },
+  ];
 
-          <nav className="flex items-center rounded-2xl border border-[#DCE7E3] bg-[#F6F9F8] p-1">
-            {[
-              { id: 'pay', label: 'Pay', Icon: CreditCard },
-              { id: 'create', label: 'Create Link', Icon: PlusCircle },
-              { id: 'check', label: 'Token Check', Icon: ShieldCheck },
-            ].map(({ id, label, Icon }) => (
+  return (
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#F6F9F8] text-[#0F1F1C]">
+      {/* Compact Porcelain Mint Navbar */}
+      <header className="sticky top-0 z-30 border-b border-[#DCE7E3] bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center justify-between gap-2 px-3.5 sm:h-16 sm:px-6 lg:px-10">
+          <a
+            href="/pay/london-coffee"
+            onClick={handleLogoHome}
+            className="group flex shrink-0 items-center gap-2.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
+            title="Return to Talvo Checkout"
+          >
+            <img
+              src="/talvo-blink-icon.svg"
+              alt="Talvo"
+              className="h-8 w-8 rounded-lg shadow-2xs transition-transform group-hover:scale-[1.03] sm:h-9 sm:w-9"
+            />
+            <span className="text-lg font-extrabold tracking-tight text-[#0F1F1C]">Talvo</span>
+          </a>
+
+          <nav className="hidden items-center rounded-2xl border border-[#DCE7E3] bg-[#F6F9F8] p-1 md:flex">
+            {navTabs.map(({ id, label, Icon }) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => navigateToTab(id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold transition cursor-pointer ${
                   tab === id
                     ? 'bg-[#059669] text-white shadow-xs'
                     : 'text-[#526863] hover:bg-[#ECF4F1] hover:text-[#0F1F1C]'
@@ -201,34 +216,68 @@ export default function App() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {wallet ? (
               <button
                 type="button"
                 onClick={handleDisconnectWallet}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#059669]/30 bg-[#ECF4F1] px-3.5 py-2 font-mono text-xs font-semibold text-[#0F1F1C] hover:bg-[#DCECE6] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#059669]/30 bg-[#ECF4F1] px-2.5 py-1.5 font-mono text-xs font-semibold text-[#0F1F1C] hover:bg-[#DCECE6] sm:px-3.5 sm:py-2 cursor-pointer"
                 title="Click to disconnect"
               >
                 <span className="h-2 w-2 rounded-full bg-[#059669]" />
-                {shortAddress(wallet.publicKey)}
-                <LogOut className="h-3 w-3 opacity-60" />
+                <span>{shortAddress(wallet.publicKey)}</span>
+                <LogOut className="hidden h-3 w-3 opacity-60 sm:inline" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleConnectWallet}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE7E3] bg-white px-4 py-2 text-xs font-bold text-[#0F1F1C] shadow-2xs transition hover:border-[#059669] hover:bg-[#ECF4F1] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE7E3] bg-white px-3 py-1.5 text-xs font-bold text-[#0F1F1C] shadow-2xs transition hover:border-[#059669] hover:bg-[#ECF4F1] sm:px-4 sm:py-2 cursor-pointer"
               >
                 <Wallet className="h-3.5 w-3.5 text-[#059669]" />
-                Connect Wallet
+                <span className="sm:hidden">Connect</span>
+                <span className="hidden sm:inline">Connect Wallet</span>
               </button>
             )}
+
+            <button
+              type="button"
+              aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#DCE7E3] bg-white text-[#0F1F1C] transition hover:border-[#059669] md:hidden cursor-pointer"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
           </div>
         </div>
+
+        {/* Clean Collapsible Mobile Navigation Drawer */}
+        {mobileMenuOpen && (
+          <div className="border-t border-[#DCE7E3] bg-white px-3.5 py-3 shadow-sm md:hidden">
+            <nav className="grid grid-cols-1 gap-1.5">
+              {navTabs.map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => navigateToTab(id)}
+                  className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
+                    tab === id
+                      ? 'bg-[#059669] text-white'
+                      : 'bg-[#F6F9F8] text-[#3B524D] hover:bg-[#ECF4F1]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              ))}
+            </nav>
+          </div>
+        )}
       </header>
 
       {walletToast && (
-        <div className="mx-auto mt-3 w-full max-w-[1440px] px-4 sm:px-6 lg:px-10">
+        <div className="mx-auto mt-3 w-full max-w-[1440px] px-3.5 sm:px-6 lg:px-10">
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
             {walletToast}
           </div>
@@ -236,7 +285,7 @@ export default function App() {
       )}
 
       {/* Full-Width Responsive Workspace */}
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-3.5 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
         {tab === 'pay' && (
           <CheckoutView
             config={config}
