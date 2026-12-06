@@ -264,7 +264,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip bg-[#F6F9F8] text-[#0F1F1C]">
       {/* Compact Porcelain Mint Navbar */}
-      <header className="sticky top-0 z-30 border-b border-[#DCE7E3] bg-white/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#DCE7E3] bg-white">
         <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center justify-between gap-2 px-3.5 sm:h-16 sm:px-6 lg:px-10">
           <a
             href="/pay/london-coffee"
@@ -275,7 +275,7 @@ export default function App() {
             <img
               src="/talvo-blink-icon.svg"
               alt="Talvo"
-              className="h-8 w-8 rounded-lg shadow-2xs transition-transform group-hover:scale-[1.03] sm:h-9 sm:w-9"
+              className="h-8 w-8 rounded-lg transition-transform group-hover:scale-[1.03] sm:h-9 sm:w-9"
             />
             <span className="text-lg font-extrabold tracking-tight text-[#0F1F1C]">Talvo</span>
           </a>
@@ -288,7 +288,7 @@ export default function App() {
                 onClick={() => navigateToTab(id)}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold transition cursor-pointer ${
                   tab === id
-                    ? 'bg-[#059669] text-white shadow-xs'
+                    ? 'bg-[#059669] text-white'
                     : 'text-[#526863] hover:bg-[#ECF4F1] hover:text-[#0F1F1C]'
                 }`}
               >
@@ -314,7 +314,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleConnectWallet}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE7E3] bg-white px-3 py-1.5 text-xs font-bold text-[#0F1F1C] shadow-2xs transition hover:border-[#059669] hover:bg-[#ECF4F1] sm:px-4 sm:py-2 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE7E3] bg-white px-3 py-1.5 text-xs font-bold text-[#0F1F1C] transition hover:border-[#059669] hover:bg-[#ECF4F1] sm:px-4 sm:py-2 cursor-pointer"
               >
                 <Wallet className="h-3.5 w-3.5 text-[#059669]" />
                 <span className="sm:hidden">Connect</span>
@@ -336,7 +336,7 @@ export default function App() {
 
         {/* Clean Collapsible Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="border-t border-[#DCE7E3] bg-white px-3.5 py-3 shadow-sm md:hidden">
+          <div className="border-t border-[#DCE7E3] bg-white px-3.5 py-3 md:hidden">
             <nav className="grid grid-cols-1 gap-1.5">
               {navTabs.map(({ id, label, Icon }) => (
                 <button

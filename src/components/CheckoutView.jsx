@@ -279,7 +279,7 @@ export function CheckoutView({
                 onClick={() => onSelectInvoice(item.id)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                   active
-                    ? 'bg-[#059669] text-white shadow-xs'
+                    ? 'bg-[#059669] text-white'
                     : 'border border-[#DCE7E3] bg-white text-[#526863] hover:border-[#059669] hover:text-[#0F1F1C]'
                 }`}
               >
@@ -312,7 +312,7 @@ export function CheckoutView({
             <div className="border-b border-[#DCE7E3] bg-[#ECF4F1]/65 px-4 py-4 sm:px-6 sm:py-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#059669] text-sm font-extrabold text-white shadow-xs">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#059669] text-sm font-extrabold text-white">
                     {(inv?.merchantName || 'T')[0]}
                   </span>
                   <div>
@@ -434,7 +434,7 @@ export function CheckoutView({
                       }}
                       className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
                         active
-                          ? 'border-[#059669] bg-[#059669] text-white shadow-xs'
+                          ? 'border-[#059669] bg-[#059669] text-white'
                           : 'border-[#DCE7E3] bg-[#F6F9F8] text-[#0F1F1C] hover:border-[#059669] hover:bg-[#ECF4F1]'
                       }`}
                     >
@@ -495,7 +495,7 @@ export function CheckoutView({
                         href={invoiceBundle.dialToBlinkUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#047857]"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#047857]"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         Preview Live Blink on dial.to
@@ -771,7 +771,7 @@ export function CheckoutView({
                     onClick={handlePayWithWallet}
                     className={`flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-bold transition ${
                       quoteData.accepted && wallet
-                        ? 'bg-[#059669] text-white shadow-sm hover:bg-[#047857] active:scale-[0.99] cursor-pointer'
+                        ? 'bg-[#059669] text-white hover:bg-[#047857] active:scale-[0.99] cursor-pointer'
                         : 'cursor-not-allowed bg-[#E2ECE9] text-[#526863]'
                     }`}
                   >

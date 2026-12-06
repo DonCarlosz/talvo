@@ -60,7 +60,7 @@ export function SafetyShieldCard({ safety, accepted = true, blockReason = null, 
             <img
               src={safety.token.imageUrl}
               alt={safety.token.symbol}
-              className="h-10 w-10 rounded-full border border-white bg-white object-cover shadow-xs"
+              className="h-10 w-10 rounded-full border border-[#DCE7E3] bg-white object-cover"
             />
           ) : (
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0F1F1C] text-xs font-bold text-white">
