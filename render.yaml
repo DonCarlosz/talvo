@@ -23,3 +23,5 @@ services:
         sync: false
       - key: EFUA_PUBLIC_URL
         sync: false
+      - key: OJA_PUBLIC_URL
+        value: https://oja-solana-desk.onrender.com

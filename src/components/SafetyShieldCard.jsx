@@ -138,7 +138,7 @@ export function SafetyShieldCard({ safety, accepted = true, blockReason = null, 
       <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-black/5 pt-2.5 text-[11px] text-[#526863]">
         <span>Talvo computed verdict from live CoinGecko data (not an official CoinGecko field).</span>
         {siblingLinks?.nchedoAudit && (
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <a
               href={siblingLinks.nchedoAudit}
               target="_blank"
@@ -156,6 +156,17 @@ export function SafetyShieldCard({ safety, accepted = true, blockReason = null, 
                 className="inline-flex items-center gap-0.5 font-semibold text-[#0F1F1C] hover:text-[#0EA5E9]"
               >
                 Live chart in Efua
+                <ArrowUpRight className="h-3 w-3" />
+              </a>
+            )}
+            {siblingLinks.ojaBacktest && (
+              <a
+                href={siblingLinks.ojaBacktest}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-0.5 font-semibold text-[#0F1F1C] hover:text-[#B45309]"
+              >
+                Backtest in Oja
                 <ArrowUpRight className="h-3 w-3" />
               </a>
             )}
