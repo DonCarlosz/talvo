@@ -366,8 +366,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Full-Width Responsive Workspace */}
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-3.5 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
+      {/* Full-Width Responsive Workspace (Exact Nchedo padding & spacing) */}
+      <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-5 px-3.5 pt-4 sm:space-y-6 sm:px-6 sm:pt-6 lg:px-10">
         {tab === 'pay' && (
           <CheckoutView
             config={config}
@@ -404,7 +404,7 @@ export default function App() {
       </main>
 
       {/* Full-Width Persistent Footer with Mandatory CoinGecko Attribution */}
-      <footer className="border-t border-[#DCE7E3] bg-white py-6">
+      <footer className="mt-10 border-t border-[#DCE7E3] bg-white py-6">
         <div className="mx-auto w-full max-w-[1440px] px-4 text-xs text-[#526863] sm:px-6 lg:px-10">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
