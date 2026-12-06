@@ -68,8 +68,8 @@ function getPresetList() {
     },
     {
       id: 'creator-tip-jar',
-      merchantName: 'Solana OSS Tip Jar',
-      merchantCity: 'Global · Open Amount',
+      merchantName: 'Creator Tip Jar',
+      merchantCity: 'Solana OSS · Open Amount',
       itemTitle: 'Pay-What-You-Want Creator Support',
       fiatAmount: 15,
       fiatCode: 'USD',

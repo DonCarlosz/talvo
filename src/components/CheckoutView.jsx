@@ -132,7 +132,10 @@ export function CheckoutView({
       return true;
     } catch (err) {
       if (reqId !== quoteReqIdRef.current) return false;
-      if (!silent) setError(err.message);
+      if (!silent) {
+        setQuoteData(null);
+        setError(err.message);
+      }
       return false;
     } finally {
       if (!silent && reqId === quoteReqIdRef.current) {
@@ -287,6 +290,15 @@ export function CheckoutView({
                 <span className="font-mono opacity-85">
                   {item.fiatAmount.toLocaleString()} {item.fiatCode}
                 </span>
+                {item.openAmount && (
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                      active ? 'bg-white/20 text-white' : 'bg-[#ECF4F1] text-[#059669]'
+                    }`}
+                  >
+                    Open
+                  </span>
+                )}
                 {item.status === 'PAID' && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" />}
               </button>
             );
