@@ -215,7 +215,11 @@ app.get('/api/checkout/quote', async (req, res) => {
     if (req.query.invoiceId) {
       invoice = getOrHydrateInvoice(String(req.query.invoiceId), String(req.query.d || ''));
       if (!invoice) return res.status(404).json({ error: 'Invoice not found.' });
-      fiatAmount = invoice.fiatAmount;
+      const requestedCustom = Number(req.query.fiatAmount);
+      fiatAmount =
+        invoice.openAmount && Number.isFinite(requestedCustom) && requestedCustom >= 0.01 && requestedCustom <= 100_000_000
+          ? Number(requestedCustom.toFixed(2))
+          : invoice.fiatAmount;
       fiatCode = invoice.fiatCode;
       strictMerchantMode = invoice.strictSafety;
     }
@@ -318,16 +322,22 @@ app.get('/api/fresh-risky-sample', async (_req, res) => {
 
 app.post('/api/settlement/prepare', async (req, res) => {
   try {
-    const { invoiceId, invoiceToken = '', payerAddress, paySymbol = 'SOL' } = req.body || {};
+    const { invoiceId, invoiceToken = '', payerAddress, paySymbol = 'SOL', customFiatAmount = null } = req.body || {};
     const inv = getOrHydrateInvoice(invoiceId, String(invoiceToken || ''));
     if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
     if (inv.status === 'PAID') return res.status(409).json({ error: 'Invoice has already been settled on Devnet.' });
     const cleanPayer = assertValidSolanaAddress(payerAddress, 'payerAddress');
     const cleanSymbol = sanitizeText(paySymbol, 16).toUpperCase() || 'SOL';
 
-    // Always recompute live FX server-side so clients cannot spoof a lower SOL settlement amount
-    const fx = await convertFiatToUsdc(cg, inv.fiatAmount, inv.fiatCode, { appName: 'Talvo' });
-    const serverFiatDisplay = `${fx.fiat.symbol}${inv.fiatAmount.toLocaleString()} ${inv.fiatCode}`;
+    // Always recompute live FX server-side. Fixed invoices strictly ignore client amounts; open-amount tip links validate buyer input.
+    const requestedCustom = Number(customFiatAmount);
+    const effectiveFiatAmount =
+      inv.openAmount && Number.isFinite(requestedCustom) && requestedCustom >= 0.01 && requestedCustom <= 100_000_000
+        ? Number(requestedCustom.toFixed(2))
+        : inv.fiatAmount;
+
+    const fx = await convertFiatToUsdc(cg, effectiveFiatAmount, inv.fiatCode, { appName: 'Talvo' });
+    const serverFiatDisplay = `${fx.fiat.symbol}${effectiveFiatAmount.toLocaleString()} ${inv.fiatCode}`;
 
     const prepared = await buildDevnetSettlementTx({
       payerAddress: cleanPayer,

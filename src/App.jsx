@@ -377,6 +377,7 @@ export default function App() {
             initialPayMint={activePayMint}
             onPayMintChange={handlePayMintChange}
             onSelectInvoice={handleSelectInvoice}
+            onOpenCreateLink={() => navigateToTab('create')}
             wallet={wallet}
             onConnectWallet={handleConnectWallet}
             onInvoicePaid={handleInvoicePaid}

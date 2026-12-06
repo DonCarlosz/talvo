@@ -10,7 +10,7 @@ const DATA_DIR = path.resolve(__dirname, '../data');
 const STORE_PATH = path.join(DATA_DIR, 'invoices.json');
 
 const SUPPORTED_FIAT_SET = new Set(SUPPORTED_FIAT_CURRENCIES.map((c) => c.code));
-const PRESET_INVOICE_IDS = new Set(['lagos-brand-kit', 'london-coffee', 'berlin-design']);
+const PRESET_INVOICE_IDS = new Set(['lagos-brand-kit', 'london-coffee', 'berlin-design', 'creator-tip-jar']);
 const MAX_STORED_INVOICES = 150;
 
 // Default verified Solana Devnet demo merchant address (can be overridden by any merchant wallet)
@@ -33,6 +33,7 @@ function getPresetList() {
       fiatCode: 'NGN',
       merchantWallet: DEMO_MERCHANT_WALLET,
       strictSafety: true,
+      openAmount: false,
       status: 'OPEN',
       createdAt: '2026-12-05T00:00:00.000Z',
       receipt: null,
@@ -46,6 +47,7 @@ function getPresetList() {
       fiatCode: 'GBP',
       merchantWallet: DEMO_MERCHANT_WALLET,
       strictSafety: false,
+      openAmount: false,
       status: 'OPEN',
       createdAt: '2026-12-05T00:05:00.000Z',
       receipt: null,
@@ -59,8 +61,23 @@ function getPresetList() {
       fiatCode: 'EUR',
       merchantWallet: DEMO_MERCHANT_WALLET,
       strictSafety: true,
+      openAmount: false,
       status: 'OPEN',
       createdAt: '2026-12-05T00:10:00.000Z',
+      receipt: null,
+    },
+    {
+      id: 'creator-tip-jar',
+      merchantName: 'Solana OSS Tip Jar',
+      merchantCity: 'Global · Open Amount',
+      itemTitle: 'Pay-What-You-Want Creator Support',
+      fiatAmount: 15,
+      fiatCode: 'USD',
+      merchantWallet: DEMO_MERCHANT_WALLET,
+      strictSafety: false,
+      openAmount: true,
+      status: 'OPEN',
+      createdAt: '2026-12-05T00:12:00.000Z',
       receipt: null,
     },
   ];
@@ -111,6 +128,7 @@ export function encodeInvoiceSnapshot(inv) {
     f: String(inv.fiatCode || 'USD').toUpperCase(),
     w: String(inv.merchantWallet || DEMO_MERCHANT_WALLET),
     s: inv.strictSafety ? 1 : 0,
+    o: inv.openAmount ? 1 : 0,
     ts: inv.createdAt || new Date().toISOString(),
   };
   return Buffer.from(JSON.stringify(compact), 'utf8').toString('base64url');
@@ -146,6 +164,7 @@ export function decodeInvoiceSnapshot(token) {
       fiatCode,
       merchantWallet: cleanWallet,
       strictSafety: raw.s !== 0,
+      openAmount: raw.o === 1,
       status: 'OPEN',
       createdAt: sanitizeText(raw.ts || new Date().toISOString(), 40) || new Date().toISOString(),
       receipt: null,
@@ -200,6 +219,7 @@ export function createInvoice({
   fiatCode = 'NGN',
   merchantWallet = DEMO_MERCHANT_WALLET,
   strictSafety = true,
+  openAmount = false,
 }) {
   const amount = Number(fiatAmount);
   if (!Number.isFinite(amount) || amount < 0.01 || amount > 100_000_000) {
@@ -248,6 +268,7 @@ export function createInvoice({
     fiatCode: normalizedFiat,
     merchantWallet: cleanWallet,
     strictSafety: Boolean(strictSafety),
+    openAmount: Boolean(openAmount),
     status: 'OPEN',
     createdAt: new Date().toISOString(),
     receipt: null,

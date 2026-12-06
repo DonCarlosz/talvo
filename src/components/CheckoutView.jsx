@@ -28,11 +28,13 @@ export function CheckoutView({
   initialPayMint = '',
   onPayMintChange,
   onSelectInvoice,
+  onOpenCreateLink,
   wallet,
   onConnectWallet,
   onInvoicePaid,
 }) {
   const [invoiceBundle, setInvoiceBundle] = useState(null);
+  const [customOpenAmount, setCustomOpenAmount] = useState('');
   const [selectedMint, setSelectedMint] = useState(
     initialPayMint || 'So11111111111111111111111111111111111111112'
   );
@@ -73,7 +75,21 @@ export function CheckoutView({
       ? { ...serverInv, status: 'PAID', receipt: localInvoice.receipt }
       : serverInv || localInvoice || null;
 
-  async function loadQuote(mint = selectedMint, { silent = false } = {}) {
+  useEffect(() => {
+    if (inv?.openAmount) {
+      setCustomOpenAmount(String(inv.fiatAmount || 15));
+    } else {
+      setCustomOpenAmount('');
+    }
+  }, [inv?.id, inv?.openAmount, inv?.fiatAmount]);
+
+  const parsedCustomAmt = Number(customOpenAmount);
+  const effectiveFiatAmount =
+    inv?.openAmount && Number.isFinite(parsedCustomAmt) && parsedCustomAmt >= 0.01 && parsedCustomAmt <= 100_000_000
+      ? Number(parsedCustomAmt.toFixed(2))
+      : inv?.fiatAmount || 0;
+
+  async function loadQuote(mint = selectedMint, { silent = false, amountOverride = null } = {}) {
     if (!activeInvoiceId || !mint) return false;
     const reqId = ++quoteReqIdRef.current;
     if (!silent) {
@@ -82,9 +98,18 @@ export function CheckoutView({
       setPayError('');
       prevPriceRef.current = null;
     }
+    const quoteFiatAmt =
+      inv?.openAmount
+        ? amountOverride ?? (Number.isFinite(parsedCustomAmt) && parsedCustomAmt >= 0.01 ? parsedCustomAmt : inv.fiatAmount)
+        : undefined;
     try {
       const [data, freshBundle] = await Promise.all([
-        talvoApi.getCheckoutQuote({ invoiceId: activeInvoiceId, invoiceToken: resolvedToken, payMint: mint }),
+        talvoApi.getCheckoutQuote({
+          invoiceId: activeInvoiceId,
+          invoiceToken: resolvedToken,
+          fiatAmount: quoteFiatAmt,
+          payMint: mint,
+        }),
         silent ? talvoApi.getInvoice(activeInvoiceId, resolvedToken).catch(() => null) : Promise.resolve(null),
       ]);
       if (reqId !== quoteReqIdRef.current) return false;
@@ -133,6 +158,17 @@ export function CheckoutView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeInvoiceId, selectedMint]);
 
+  useEffect(() => {
+    if (!inv?.openAmount) return undefined;
+    const amt = Number(customOpenAmount);
+    if (!Number.isFinite(amt) || amt < 0.01) return undefined;
+    const t = setTimeout(() => {
+      loadQuote(selectedMint, { silent: false, amountOverride: amt });
+    }, 320);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customOpenAmount, inv?.openAmount]);
+
   function selectPayToken(mint) {
     setSelectedMint(mint);
     onPayMintChange?.(mint);
@@ -175,13 +211,15 @@ export function CheckoutView({
       }
 
       const inv = invoiceBundle.invoice;
-      const fiatDisplay = `${quoteData.fx.fiat.symbol}${inv.fiatAmount.toLocaleString()} ${inv.fiatCode}`;
+      const amtToSettle = inv.openAmount ? effectiveFiatAmount : inv.fiatAmount;
+      const fiatDisplay = `${quoteData.fx.fiat.symbol}${amtToSettle.toLocaleString()} ${inv.fiatCode}`;
       const prepared = await talvoApi.prepareSettlement({
         invoiceId: inv.id,
         invoiceToken: resolvedToken || inv.shareToken || '',
         payerAddress: activeWallet.publicKey,
         paySymbol: quoteData.payAmount.symbol,
         fiatDisplay,
+        customFiatAmount: inv.openAmount ? amtToSettle : null,
         solEquivalent: quoteData.fx.settlement.solEquivalent,
       });
 
@@ -286,15 +324,80 @@ export function CheckoutView({
                 </div>
 
                 <div className="text-left sm:text-right">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#526863]">Amount due</p>
-                  <p className="font-mono text-2xl font-extrabold tracking-tight text-[#0F1F1C] tabular-nums">
-                    {quoteData?.fx?.fiat?.symbol || ''}
-                    {inv ? inv.fiatAmount.toLocaleString() : '...'}{' '}
-                    <span className="text-sm font-semibold text-[#526863]">{inv?.fiatCode}</span>
-                  </p>
+                  <div className="flex items-center gap-1.5 sm:justify-end">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#526863]">
+                      {inv?.openAmount ? 'Open amount (Enter any price)' : 'Amount due'}
+                    </p>
+                    {inv?.openAmount && (
+                      <span className="rounded-full bg-[#059669]/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-[#059669]">
+                        Editable
+                      </span>
+                    )}
+                  </div>
+
+                  {inv?.openAmount && inv.status !== 'PAID' ? (
+                    <div className="mt-1.5 space-y-1.5">
+                      <div className="flex items-center gap-1.5 sm:justify-end">
+                        <span className="font-mono text-lg font-extrabold text-[#526863]">
+                          {quoteData?.fx?.fiat?.symbol || '$'}
+                        </span>
+                        <input
+                          type="number"
+                          step="any"
+                          min="0.01"
+                          value={customOpenAmount}
+                          onChange={(e) => setCustomOpenAmount(e.target.value)}
+                          aria-label="Custom payment amount"
+                          className="w-32 rounded-xl border border-[#059669]/45 bg-white px-3 py-1 text-right font-mono text-xl font-extrabold text-[#0F1F1C] tabular-nums focus:border-[#059669] focus:outline-none"
+                        />
+                        <span className="text-xs font-bold text-[#526863]">{inv.fiatCode}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1 sm:justify-end">
+                        {[5, 15, 50, 100].map((presetAmt) => {
+                          const scale = inv.fiatCode === 'NGN' ? 1000 : inv.fiatCode === 'JPY' ? 100 : 1;
+                          const val = presetAmt * scale;
+                          return (
+                            <button
+                              key={val}
+                              type="button"
+                              onClick={() => setCustomOpenAmount(String(val))}
+                              className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold transition cursor-pointer ${
+                                Number(customOpenAmount) === val
+                                  ? 'bg-[#059669] text-white'
+                                  : 'border border-[#DCE7E3] bg-white text-[#526863] hover:border-[#059669]'
+                              }`}
+                            >
+                              {quoteData?.fx?.fiat?.symbol || ''}
+                              {val.toLocaleString()}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="font-mono text-2xl font-extrabold tracking-tight text-[#0F1F1C] tabular-nums">
+                      {quoteData?.fx?.fiat?.symbol || ''}
+                      {inv ? effectiveFiatAmount.toLocaleString() : '...'}{' '}
+                      <span className="text-sm font-semibold text-[#526863]">{inv?.fiatCode}</span>
+                    </p>
+                  )}
+
                   {quoteData?.fx?.settlement && (
-                    <p className="mt-0.5 font-mono text-xs font-semibold text-[#059669] tabular-nums">
+                    <p className="mt-1 font-mono text-xs font-semibold text-[#059669] tabular-nums">
                       Settles as ${quoteData.fx.settlement.usdcAmount.toFixed(2)} USDC to merchant
+                    </p>
+                  )}
+
+                  {inv && !inv.openAmount && inv.status !== 'PAID' && (
+                    <p className="mt-1 text-[11px] text-[#526863]">
+                      Merchant-locked invoice ·{' '}
+                      <button
+                        type="button"
+                        onClick={onOpenCreateLink}
+                        className="font-semibold text-[#059669] hover:underline cursor-pointer"
+                      >
+                        Set your own price -&gt;
+                      </button>
                     </p>
                   )}
                 </div>

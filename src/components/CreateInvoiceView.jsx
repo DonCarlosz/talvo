@@ -22,6 +22,7 @@ export function CreateInvoiceView({
   const [fiatAmount, setFiatAmount] = useState('120000');
   const [merchantWallet, setMerchantWallet] = useState(wallet?.publicKey || '');
   const [strictSafety, setStrictSafety] = useState(true);
+  const [openAmount, setOpenAmount] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [created, setCreated] = useState(null);
@@ -111,6 +112,7 @@ export function CreateInvoiceView({
         fiatAmount: Number(fiatAmount),
         merchantWallet: (merchantWallet || wallet.publicKey).trim(),
         strictSafety,
+        openAmount,
       });
       setCreated(data);
       onInvoiceSaved?.(data.invoice);
@@ -184,6 +186,36 @@ export function CreateInvoiceView({
               />
             </div>
 
+            <div>
+              <label className="text-xs font-bold text-[#0F1F1C]">Pricing Mode</label>
+              <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setOpenAmount(false)}
+                  className={`rounded-xl border px-3.5 py-2.5 text-left transition cursor-pointer ${
+                    !openAmount
+                      ? 'border-[#059669] bg-[#ECF4F1] text-[#0F1F1C]'
+                      : 'border-[#DCE7E3] bg-[#F6F9F8] text-[#526863] hover:border-[#059669]'
+                  }`}
+                >
+                  <div className="text-xs font-bold">Fixed Price Invoice</div>
+                  <div className="mt-0.5 text-[11px] opacity-85">Merchant locks exact price (buyer cannot edit)</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpenAmount(true)}
+                  className={`rounded-xl border px-3.5 py-2.5 text-left transition cursor-pointer ${
+                    openAmount
+                      ? 'border-[#059669] bg-[#ECF4F1] text-[#0F1F1C]'
+                      : 'border-[#DCE7E3] bg-[#F6F9F8] text-[#526863] hover:border-[#059669]'
+                  }`}
+                >
+                  <div className="text-xs font-bold">Open Amount / Tip Link</div>
+                  <div className="mt-0.5 text-[11px] opacity-85">Buyer can type any custom amount on Pay screen</div>
+                </button>
+              </div>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
               <div>
                 <label className="text-xs font-bold text-[#0F1F1C]">Local currency</label>
@@ -200,7 +232,9 @@ export function CreateInvoiceView({
                 </select>
               </div>
               <div>
-                <label className="text-xs font-bold text-[#0F1F1C]">Invoice amount</label>
+                <label className="text-xs font-bold text-[#0F1F1C]">
+                  {openAmount ? 'Suggested starting amount' : 'Invoice amount'}
+                </label>
                 <input
                   type="number"
                   step="any"
