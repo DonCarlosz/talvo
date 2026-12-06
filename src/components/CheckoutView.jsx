@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Flame,
   Loader2,
+  Lock,
   QrCode,
   RefreshCw,
   Search,
@@ -23,13 +24,17 @@ export function CheckoutView({
   config,
   invoices,
   activeInvoiceId,
+  initialPayMint = '',
+  onPayMintChange,
   onSelectInvoice,
   wallet,
   onConnectWallet,
   onInvoicePaid,
 }) {
   const [invoiceBundle, setInvoiceBundle] = useState(null);
-  const [selectedMint, setSelectedMint] = useState('So11111111111111111111111111111111111111112');
+  const [selectedMint, setSelectedMint] = useState(
+    initialPayMint || 'So11111111111111111111111111111111111111112'
+  );
   const [customMintInput, setCustomMintInput] = useState('');
   const [quoteData, setQuoteData] = useState(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
@@ -109,9 +114,21 @@ export function CheckoutView({
   });
 
   useEffect(() => {
+    if (initialPayMint && initialPayMint !== selectedMint) {
+      setSelectedMint(initialPayMint);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPayMint]);
+
+  useEffect(() => {
     loadQuote(selectedMint, { silent: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeInvoiceId, selectedMint]);
+
+  function selectPayToken(mint) {
+    setSelectedMint(mint);
+    onPayMintChange?.(mint);
+  }
 
   async function handleTestRiskyPool() {
     setLoadingRisky(true);
@@ -119,7 +136,7 @@ export function CheckoutView({
     try {
       const sample = await talvoApi.getFreshRiskySample();
       setCustomMintInput(sample.mint);
-      setSelectedMint(sample.mint);
+      selectPayToken(sample.mint);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -131,7 +148,7 @@ export function CheckoutView({
     e.preventDefault();
     const cleaned = customMintInput.trim();
     if (cleaned.length >= 32) {
-      setSelectedMint(cleaned);
+      selectPayToken(cleaned);
     }
   }
 
@@ -291,7 +308,7 @@ export function CheckoutView({
                       type="button"
                       onClick={() => {
                         setCustomMintInput('');
-                        setSelectedMint(tok.mint);
+                        selectPayToken(tok.mint);
                       }}
                       className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
                         active
@@ -447,10 +464,11 @@ export function CheckoutView({
                       </span>
                       <button
                         type="button"
-                        onClick={() => loadQuote(selectedMint)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] hover:text-[#047857] cursor-pointer"
+                        onClick={() => livePoll.triggerSync()}
+                        disabled={livePoll.isSyncing}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] hover:text-[#047857] disabled:opacity-50 cursor-pointer"
                       >
-                        <RefreshCw className="h-3 w-3" />
+                        <RefreshCw className={`h-3 w-3 ${livePoll.isSyncing ? 'animate-spin' : ''}`} />
                         Refresh rate
                       </button>
                     </div>
@@ -532,12 +550,29 @@ export function CheckoutView({
                     </div>
                   )}
 
+                  {!wallet && quoteData.accepted && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DCE7E3] bg-[#ECF4F1]/75 px-4 py-3 text-xs text-[#0F1F1C]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold">
+                        <Lock className="h-3.5 w-3.5 text-[#059669]" />
+                        Connect your Solana Devnet wallet to unlock on-chain settlement.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={onConnectWallet}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#059669] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#047857] cursor-pointer"
+                      >
+                        <Wallet className="h-3.5 w-3.5" />
+                        Connect Wallet
+                      </button>
+                    </div>
+                  )}
+
                   <button
                     type="button"
-                    disabled={!quoteData.accepted || paying}
+                    disabled={!quoteData.accepted || paying || !wallet}
                     onClick={handlePayWithWallet}
                     className={`flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-bold transition ${
-                      quoteData.accepted
+                      quoteData.accepted && wallet
                         ? 'bg-[#059669] text-white shadow-sm hover:bg-[#047857] active:scale-[0.99] cursor-pointer'
                         : 'cursor-not-allowed bg-[#E2ECE9] text-[#526863]'
                     }`}
@@ -549,17 +584,16 @@ export function CheckoutView({
                       </>
                     ) : !quoteData.accepted ? (
                       'Token blocked by merchant safety shield. Pick another token'
-                    ) : wallet ? (
+                    ) : !wallet ? (
                       <>
-                        <Wallet className="h-4 w-4" />
-                        Pay {quoteData.payAmount.amount.toLocaleString(undefined, { maximumFractionDigits: 4 })}{' '}
-                        {quoteData.payAmount.symbol} (Solana Devnet)
-                        <ArrowRight className="h-4 w-4" />
+                        <Lock className="h-4 w-4" />
+                        Connect Wallet Above to Pay on Devnet
                       </>
                     ) : (
                       <>
                         <Wallet className="h-4 w-4" />
-                        Connect Phantom / Solflare &amp; Pay
+                        Pay {quoteData.payAmount.amount.toLocaleString(undefined, { maximumFractionDigits: 4 })}{' '}
+                        {quoteData.payAmount.symbol} (Solana Devnet)
                         <ArrowRight className="h-4 w-4" />
                       </>
                     )}

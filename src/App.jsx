@@ -2,32 +2,86 @@ import React, { useEffect, useState } from 'react';
 import { CreditCard, LogOut, PlusCircle, ShieldCheck, Wallet } from 'lucide-react';
 import { talvoApi } from './lib/api.js';
 import { useLivePolling } from './lib/useLivePolling.js';
-import { connectSolanaWallet, disconnectSolanaWallet, shortAddress } from './lib/wallet.js';
+import {
+  connectSolanaWallet,
+  disconnectSolanaWallet,
+  eagerReconnectSolanaWallet,
+  shortAddress,
+  subscribeSolanaWalletEvents,
+} from './lib/wallet.js';
+import { parseTalvoRoute, syncTalvoUrl } from './lib/router.js';
 import { CheckoutView } from './components/CheckoutView.jsx';
 import { CreateInvoiceView } from './components/CreateInvoiceView.jsx';
 import { TokenCheckView } from './components/TokenCheckView.jsx';
 
 export default function App() {
-  const params = new URLSearchParams(window.location.search);
-  const pathMatch = window.location.pathname.match(/^\/pay\/([^/]+)$/);
-  const urlInvoice = params.get('invoice') || (pathMatch ? decodeURIComponent(pathMatch[1]) : null);
-  const urlCheckMint = params.get('checkMint') || params.get('mint');
+  const initialRoute = parseTalvoRoute(window.location.pathname, window.location.search);
 
-  const [tab, setTab] = useState(urlCheckMint ? 'check' : 'pay');
+  const [tab, setTab] = useState(initialRoute.tab);
   const [config, setConfig] = useState(null);
   const [invoices, setInvoices] = useState([]);
-  const [activeInvoiceId, setActiveInvoiceId] = useState(urlInvoice || 'lagos-brand-kit');
+  const [activeInvoiceId, setActiveInvoiceId] = useState(initialRoute.invoiceId);
+  const [activePayMint, setActivePayMint] = useState(initialRoute.payMint);
+  const [activeCheckMint, setActiveCheckMint] = useState(initialRoute.checkMint);
+  const [createdInvoiceId, setCreatedInvoiceId] = useState(initialRoute.createdId);
   const [wallet, setWallet] = useState(null);
   const [walletToast, setWalletToast] = useState('');
 
-  const refreshInvoices = async ({ isInitial = false } = {}) => {
+  // Normalize legacy deep links (?checkMint=...) to canonical routes without losing view context
+  useEffect(() => {
+    if (initialRoute.needsNormalize) {
+      syncTalvoUrl(initialRoute, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep browser Back/Forward buttons and hard refreshes 100% in sync with app state
+  useEffect(() => {
+    const handlePopState = () => {
+      const next = parseTalvoRoute(window.location.pathname, window.location.search);
+      setTab(next.tab);
+      if (next.tab === 'pay') {
+        setActiveInvoiceId(next.invoiceId);
+        setActivePayMint(next.payMint);
+      } else if (next.tab === 'check') {
+        setActiveCheckMint(next.checkMint);
+      } else if (next.tab === 'create') {
+        setCreatedInvoiceId(next.createdId);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Silently reconnect trusted wallet on full page refresh
+  useEffect(() => {
+    let active = true;
+    eagerReconnectSolanaWallet().then((reconnected) => {
+      if (active && reconnected) setWallet(reconnected);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // React immediately to Phantom/Solflare account switch or disconnect
+  useEffect(() => {
+    if (!wallet?.provider) return undefined;
+    return subscribeSolanaWalletEvents(wallet.provider, {
+      onAccountChanged: (nextPublicKey) => {
+        setWallet((prev) => (prev ? { ...prev, publicKey: nextPublicKey } : prev));
+      },
+      onDisconnect: () => {
+        setWallet(null);
+      },
+    });
+  }, [wallet?.provider]);
+
+  const refreshInvoices = async () => {
     try {
       const res = await talvoApi.listInvoices();
       const list = res.invoices || [];
       setInvoices(list);
-      if (isInitial && !urlInvoice && list.length > 0) {
-        setActiveInvoiceId(list[0].id);
-      }
       return true;
     } catch {
       return false;
@@ -36,14 +90,44 @@ export default function App() {
 
   useEffect(() => {
     talvoApi.getConfig().then(setConfig).catch(() => {});
-    refreshInvoices({ isInitial: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    refreshInvoices();
   }, []);
 
-  useLivePolling(() => refreshInvoices({ isInitial: false }), {
+  useLivePolling(refreshInvoices, {
     intervalMs: 20_000,
     enabled: true,
   });
+
+  function navigateToTab(nextTab) {
+    setTab(nextTab);
+    syncTalvoUrl({
+      tab: nextTab,
+      invoiceId: activeInvoiceId,
+      payMint: activePayMint,
+      checkMint: activeCheckMint,
+      createdId: createdInvoiceId,
+    });
+  }
+
+  function handleSelectInvoice(nextId) {
+    setActiveInvoiceId(nextId);
+    syncTalvoUrl({ tab: 'pay', invoiceId: nextId, payMint: activePayMint });
+  }
+
+  function handlePayMintChange(nextMint) {
+    setActivePayMint(nextMint);
+    syncTalvoUrl({ tab: 'pay', invoiceId: activeInvoiceId, payMint: nextMint }, { replace: true });
+  }
+
+  function handleCheckMintChange(nextMint) {
+    setActiveCheckMint(nextMint);
+    syncTalvoUrl({ tab: 'check', checkMint: nextMint }, { replace: true });
+  }
+
+  function handleCreatedInvoiceChange(nextCreatedId) {
+    setCreatedInvoiceId(nextCreatedId || '');
+    syncTalvoUrl({ tab: 'create', createdId: nextCreatedId || '' }, { replace: true });
+  }
 
   async function handleConnectWallet() {
     setWalletToast('');
@@ -66,7 +150,9 @@ export default function App() {
   function handleInvoiceCreated(newInvoice) {
     setInvoices((prev) => [newInvoice, ...prev.filter((i) => i.id !== newInvoice.id)]);
     setActiveInvoiceId(newInvoice.id);
+    setCreatedInvoiceId('');
     setTab('pay');
+    syncTalvoUrl({ tab: 'pay', invoiceId: newInvoice.id, payMint: activePayMint });
   }
 
   function handleInvoicePaid(updated) {
@@ -102,7 +188,7 @@ export default function App() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setTab(id)}
+                onClick={() => navigateToTab(id)}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
                   tab === id
                     ? 'bg-[#059669] text-white shadow-xs'
@@ -156,16 +242,30 @@ export default function App() {
             config={config}
             invoices={invoices}
             activeInvoiceId={activeInvoiceId}
-            onSelectInvoice={setActiveInvoiceId}
+            initialPayMint={activePayMint}
+            onPayMintChange={handlePayMintChange}
+            onSelectInvoice={handleSelectInvoice}
             wallet={wallet}
             onConnectWallet={handleConnectWallet}
             onInvoicePaid={handleInvoicePaid}
           />
         )}
         {tab === 'create' && (
-          <CreateInvoiceView config={config} wallet={wallet} onCreated={handleInvoiceCreated} />
+          <CreateInvoiceView
+            config={config}
+            wallet={wallet}
+            initialCreatedId={createdInvoiceId}
+            onConnectWallet={handleConnectWallet}
+            onCreatedIdChange={handleCreatedInvoiceChange}
+            onCreated={handleInvoiceCreated}
+          />
         )}
-        {tab === 'check' && <TokenCheckView initialMint={urlCheckMint || ''} />}
+        {tab === 'check' && (
+          <TokenCheckView
+            initialMint={activeCheckMint}
+            onMintChange={handleCheckMintChange}
+          />
+        )}
       </main>
 
       {/* Full-Width Persistent Footer with Mandatory CoinGecko Attribution */}

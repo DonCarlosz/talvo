@@ -46,7 +46,7 @@ function Sparkline({ points, livePrice = null }) {
   );
 }
 
-export function TokenCheckView({ initialMint = '' }) {
+export function TokenCheckView({ initialMint = '', onMintChange }) {
   const defaultMint = initialMint || 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
   const [mintInput, setMintInput] = useState(defaultMint);
   const [inspectedMint, setInspectedMint] = useState(defaultMint);
@@ -69,6 +69,7 @@ export function TokenCheckView({ initialMint = '' }) {
       setLoading(true);
       setError('');
       setInspectedMint(clean);
+      onMintChange?.(clean);
       prevPriceRef.current = null;
     }
     try {

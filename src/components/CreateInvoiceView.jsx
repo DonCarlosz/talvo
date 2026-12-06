@@ -1,21 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Copy, ExternalLink, Loader2, QrCode, Shield, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, Loader2, Lock, PlusCircle, QrCode, Shield, Sparkles, Wallet } from 'lucide-react';
 import { talvoApi } from '../lib/api.js';
 import { useLivePolling } from '../lib/useLivePolling.js';
 import { LivePulseBar } from './LivePulseBar.jsx';
 import { CoinGeckoAttribution } from './CoinGeckoAttribution.jsx';
 
-const DEFAULT_DEMO_WALLET = 'vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg';
-
-export function CreateInvoiceView({ config, wallet, onCreated }) {
+export function CreateInvoiceView({
+  config,
+  wallet,
+  initialCreatedId = '',
+  onConnectWallet,
+  onCreatedIdChange,
+  onCreated,
+}) {
   const [merchantName, setMerchantName] = useState('Adaora Studio');
   const [merchantCity, setMerchantCity] = useState('Lagos, Nigeria');
   const [itemTitle, setItemTitle] = useState('Product Landing Page Design');
   const [fiatCode, setFiatCode] = useState('NGN');
   const [fiatAmount, setFiatAmount] = useState('120000');
-  const [merchantWallet, setMerchantWallet] = useState(
-    wallet?.publicKey || DEFAULT_DEMO_WALLET
-  );
+  const [merchantWallet, setMerchantWallet] = useState(wallet?.publicKey || '');
   const [strictSafety, setStrictSafety] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
@@ -24,11 +27,32 @@ export function CreateInvoiceView({ config, wallet, onCreated }) {
   const [liveFx, setLiveFx] = useState(null);
   const fxReqRef = useRef(0);
 
+  // Sync receiving wallet automatically on wallet connect / disconnect
   useEffect(() => {
-    if (wallet?.publicKey && merchantWallet === DEFAULT_DEMO_WALLET) {
-      setMerchantWallet(wallet.publicKey);
+    if (wallet?.publicKey) {
+      setMerchantWallet((prev) => prev || wallet.publicKey);
+    } else {
+      setMerchantWallet('');
     }
-  }, [wallet?.publicKey, merchantWallet]);
+  }, [wallet?.publicKey]);
+
+  // Restore recently created invoice if user refreshes on /create?created=<id>
+  useEffect(() => {
+    if (!initialCreatedId || created?.invoice?.id === initialCreatedId) return;
+    let cancelled = false;
+    talvoApi
+      .getInvoice(initialCreatedId)
+      .then((data) => {
+        if (!cancelled && data?.invoice) setCreated(data);
+      })
+      .catch(() => {
+        if (!cancelled) onCreatedIdChange?.('');
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialCreatedId]);
 
   const fetchLivePreview = async ({ silent = false } = {}) => {
     const reqId = ++fxReqRef.current;
@@ -70,6 +94,10 @@ export function CreateInvoiceView({ config, wallet, onCreated }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (!wallet?.publicKey) {
+      setError('Connect your Solana wallet first to publish a merchant payment link.');
+      return;
+    }
     setCreating(true);
     setError('');
     try {
@@ -79,10 +107,11 @@ export function CreateInvoiceView({ config, wallet, onCreated }) {
         itemTitle,
         fiatCode,
         fiatAmount: Number(fiatAmount),
-        merchantWallet,
+        merchantWallet: (merchantWallet || wallet.publicKey).trim(),
         strictSafety,
       });
       setCreated(data);
+      onCreatedIdChange?.(data.invoice.id);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -193,11 +222,30 @@ export function CreateInvoiceView({ config, wallet, onCreated }) {
               <input
                 type="text"
                 required
+                disabled={!wallet?.publicKey}
                 value={merchantWallet}
                 onChange={(e) => setMerchantWallet(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] px-3.5 py-2.5 font-mono text-xs text-[#0F1F1C] focus:border-[#059669] focus:bg-white focus:outline-none"
+                placeholder="Connect your Solana wallet to bind your receiving address..."
+                className="mt-1.5 w-full rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] px-3.5 py-2.5 font-mono text-xs text-[#0F1F1C] disabled:cursor-not-allowed disabled:opacity-65 focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
+
+            {!wallet?.publicKey && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <Lock className="h-3.5 w-3.5 text-amber-700" />
+                  Connect your Solana wallet to unlock payment link creation and bind your receiving address.
+                </span>
+                <button
+                  type="button"
+                  onClick={onConnectWallet}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#059669] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#047857] cursor-pointer"
+                >
+                  <Wallet className="h-3.5 w-3.5" />
+                  Connect Wallet
+                </button>
+              </div>
+            )}
 
             <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#DCE7E3] bg-[#ECF4F1]/60 p-4">
               <input
@@ -226,13 +274,18 @@ export function CreateInvoiceView({ config, wallet, onCreated }) {
 
             <button
               type="submit"
-              disabled={creating}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#059669] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#047857] disabled:opacity-60 cursor-pointer"
+              disabled={creating || !wallet?.publicKey}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#059669] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#047857] disabled:cursor-not-allowed disabled:bg-[#DCE7E3] disabled:text-[#526863] cursor-pointer"
             >
               {creating ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Creating payment link &amp; Blink...
+                </>
+              ) : !wallet?.publicKey ? (
+                <>
+                  <Lock className="h-4 w-4" />
+                  Connect Wallet to Generate Checkout Link &amp; Blink
                 </>
               ) : (
                 <>
@@ -311,6 +364,17 @@ export function CreateInvoiceView({ config, wallet, onCreated }) {
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreated(null);
+                    onCreatedIdChange?.('');
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#DCE7E3] bg-white px-3.5 py-2 text-xs font-semibold text-[#526863] hover:border-[#059669] hover:text-[#0F1F1C] cursor-pointer"
+                >
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  Create Another Payment Link
+                </button>
               </div>
             </div>
           ) : (
