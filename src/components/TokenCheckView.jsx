@@ -167,7 +167,7 @@ export function TokenCheckView({ initialMint = '', onMintChange }) {
   return (
     <div className="space-y-6">
       {/* FULL-WIDTH TOKEN SCANNER COMMAND BAND */}
-      <section className="mint-card rounded-2xl p-5 sm:p-6">
+      <section className="mint-card rounded-lg p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
             <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#059669]">
@@ -187,7 +187,7 @@ export function TokenCheckView({ initialMint = '', onMintChange }) {
               type="button"
               onClick={handleCheckFreshRisky}
               disabled={loadingRisky}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E11D48] hover:bg-rose-100 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E11D48] hover:bg-rose-100 cursor-pointer"
             >
               {loadingRisky ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Flame className="h-3.5 w-3.5" />}
               Test Live New Thin Pool
@@ -209,13 +209,13 @@ export function TokenCheckView({ initialMint = '', onMintChange }) {
               value={mintInput}
               onChange={(e) => setMintInput(e.target.value)}
               placeholder="Paste any Solana token mint address..."
-              className="w-full rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] py-3 pl-10 pr-3 font-mono text-xs text-[#0F1F1C] focus:border-[#059669] focus:bg-white focus:outline-none"
+              className="w-full rounded border border-[#DCE7E3] bg-[#F6F9F8] py-3 pl-10 pr-3 font-mono text-xs text-[#0F1F1C] focus:border-[#059669] focus:bg-white focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="rounded-xl bg-[#059669] px-7 py-3 text-xs font-bold text-white hover:bg-[#047857] disabled:opacity-60 cursor-pointer"
+            className="rounded bg-[#059669] px-7 py-3 text-xs font-bold text-white hover:bg-[#047857] disabled:opacity-60 cursor-pointer"
           >
             {loading ? 'Checking...' : 'Check Token'}
           </button>
@@ -231,7 +231,7 @@ export function TokenCheckView({ initialMint = '', onMintChange }) {
                 setMintInput(p.mint);
                 inspect(p.mint);
               }}
-              className={`rounded-full border px-3.5 py-1 text-xs font-semibold transition cursor-pointer ${
+              className={`rounded border px-3.5 py-1 text-xs font-semibold transition cursor-pointer ${
                 mintInput === p.mint
                   ? 'border-[#059669] bg-[#ECF4F1] text-[#059669]'
                   : 'border-[#DCE7E3] bg-[#F6F9F8] text-[#526863] hover:border-[#059669] hover:text-[#0F1F1C]'
@@ -243,14 +243,14 @@ export function TokenCheckView({ initialMint = '', onMintChange }) {
         </div>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-[#BE123C]">
+          <div className="mt-4 rounded border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-[#BE123C]">
             {error}
           </div>
         )}
       </section>
 
       {loading && (
-        <div className="mint-card flex items-center justify-center gap-2 rounded-2xl py-16 text-sm text-[#526863]">
+        <div className="mint-card flex items-center justify-center gap-2 rounded-lg py-16 text-sm text-[#526863]">
           <Loader2 className="h-5 w-5 animate-spin text-[#059669]" />
           Running RWA-aware safety and liquidity checks...
         </div>
@@ -259,7 +259,7 @@ export function TokenCheckView({ initialMint = '', onMintChange }) {
       {!loading && result && (
         <>
           {/* FULL-WIDTH 4-COLUMN TOKEN TELEMETRY STRIP */}
-          <div className="mint-card grid grid-cols-2 divide-y divide-[#DCE7E3] overflow-hidden rounded-2xl lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+          <div className="mint-card grid grid-cols-2 divide-y divide-[#DCE7E3] overflow-hidden rounded-lg lg:grid-cols-4 lg:divide-x lg:divide-y-0">
             <div className="border-r border-[#DCE7E3] p-4 lg:border-r-0">
               <div className="font-mono text-[10px] font-bold uppercase text-[#526863]">Live Price · 24h</div>
               <div
@@ -328,7 +328,7 @@ export function TokenCheckView({ initialMint = '', onMintChange }) {
           </div>
 
           {/* SINGLE SEAMLESS SPLIT SHEET: Safety Details (7/12) | 7D Sparkline & DEX Pressure (5/12) */}
-          <section className="mint-card overflow-hidden rounded-2xl">
+          <section className="mint-card overflow-hidden rounded-lg">
             <div className="grid grid-cols-1 divide-y divide-[#DCE7E3] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
               {/* Left 7/12: Plain-English Findings */}
               <div className="space-y-4 p-5 sm:p-6 lg:col-span-7">
@@ -351,7 +351,7 @@ export function TokenCheckView({ initialMint = '', onMintChange }) {
                           {result.token?.name} ({result.token?.symbol})
                         </h2>
                         {result.token?.isRwa && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#0EA5E9]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#0369A1]">
+                          <span className="inline-flex items-center gap-1 rounded bg-[#0EA5E9]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#0369A1]">
                             <Building2 className="h-3 w-3" />
                             Verified RWA · {result.token.rwaIssuer?.name}
                           </span>
@@ -370,7 +370,7 @@ export function TokenCheckView({ initialMint = '', onMintChange }) {
                     </div>
                   </div>
 
-                  <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-mono text-xs font-bold ${vMeta.badge}`}>
+                  <span className={`inline-flex items-center gap-1 rounded px-3 py-1 font-mono text-xs font-bold ${vMeta.badge}`}>
                     <VerdictIcon className="h-3.5 w-3.5" />
                     {verdict} · {result.assessment?.score}/100
                   </span>
@@ -444,7 +444,7 @@ export function TokenCheckView({ initialMint = '', onMintChange }) {
                     <span className="text-[#059669]">Buys: {trades?.buys || 0}</span>
                     <span className="text-[#E11D48]">Sells: {trades?.sells || 0}</span>
                   </div>
-                  <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-[#ECF4F1]">
+                  <div className="mt-2 flex h-3 overflow-hidden rounded bg-[#ECF4F1]">
                     <div
                       className="bg-[#059669]"
                       style={{

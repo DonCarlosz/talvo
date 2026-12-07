@@ -10,7 +10,7 @@ export function CoinGeckoAttribution({ provenance, compact = false }) {
       className={
         compact
           ? 'text-xs text-[#526863]'
-          : 'rounded-2xl border border-[#DCE7E3] bg-white px-5 py-3.5 text-xs text-[#526863]'
+          : 'rounded-lg border border-[#DCE7E3] bg-white px-5 py-3.5 text-xs text-[#526863]'
       }
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -41,7 +41,7 @@ export function CoinGeckoAttribution({ provenance, compact = false }) {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-full border border-[#DCE7E3] bg-[#ECF4F1] px-3 py-1 font-mono text-[11px] font-semibold text-[#0F1F1C] transition hover:border-[#059669] cursor-pointer"
+            className="inline-flex items-center gap-1 rounded border border-[#DCE7E3] bg-[#ECF4F1] px-3 py-1 font-mono text-[11px] font-semibold text-[#0F1F1C] transition hover:border-[#059669] cursor-pointer"
           >
             <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />
             {citations.length} live API calls
@@ -59,7 +59,7 @@ export function CoinGeckoAttribution({ provenance, compact = false }) {
           {citations.map((c) => (
             <div
               key={`${c.callId}-${c.fetchedAt}`}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] px-3 py-2 font-mono text-[11px]"
+              className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#DCE7E3] bg-[#F6F9F8] px-3 py-2 font-mono text-[11px]"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span className="rounded bg-[#059669] px-1.5 py-0.5 text-[10px] font-semibold text-white">

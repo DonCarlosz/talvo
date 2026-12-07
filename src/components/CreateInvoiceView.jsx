@@ -155,7 +155,7 @@ export function CreateInvoiceView({
   return (
     <div className="space-y-6">
       {/* FULL-WIDTH HEADER + 4-COLUMN LIVE FX STRIP */}
-      <section className="mint-card overflow-hidden rounded-2xl">
+      <section className="mint-card overflow-hidden rounded-lg">
         <div className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
           <div className="max-w-3xl">
             <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#059669]">
@@ -207,7 +207,7 @@ export function CreateInvoiceView({
       </section>
 
       {/* SINGLE SEAMLESS SPLIT SHEET: Form Left (7/12) | Preview & QR Right (5/12) */}
-      <section className="mint-card overflow-hidden rounded-2xl">
+      <section className="mint-card overflow-hidden rounded-lg">
         <div className="grid grid-cols-1 divide-y divide-[#DCE7E3] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
           {/* Left 7/12: Invoice Form */}
           <form onSubmit={handleSubmit} className="space-y-4 p-5 sm:p-6 lg:col-span-7">
@@ -219,7 +219,7 @@ export function CreateInvoiceView({
                   required
                   value={merchantName}
                   onChange={(e) => setMerchantName(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] px-3.5 py-2.5 text-sm text-[#0F1F1C] focus:border-[#059669] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded border border-[#DCE7E3] bg-[#F6F9F8] px-3.5 py-2.5 text-sm text-[#0F1F1C] focus:border-[#059669] focus:bg-white focus:outline-none"
                 />
               </div>
               <div>
@@ -228,7 +228,7 @@ export function CreateInvoiceView({
                   type="text"
                   value={merchantCity}
                   onChange={(e) => setMerchantCity(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] px-3.5 py-2.5 text-sm text-[#0F1F1C] focus:border-[#059669] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded border border-[#DCE7E3] bg-[#F6F9F8] px-3.5 py-2.5 text-sm text-[#0F1F1C] focus:border-[#059669] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
@@ -240,7 +240,7 @@ export function CreateInvoiceView({
                 required
                 value={itemTitle}
                 onChange={(e) => setItemTitle(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] px-3.5 py-2.5 text-sm text-[#0F1F1C] focus:border-[#059669] focus:bg-white focus:outline-none"
+                className="mt-1.5 w-full rounded border border-[#DCE7E3] bg-[#F6F9F8] px-3.5 py-2.5 text-sm text-[#0F1F1C] focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -250,7 +250,7 @@ export function CreateInvoiceView({
                 <button
                   type="button"
                   onClick={() => setOpenAmount(false)}
-                  className={`rounded-xl border px-3.5 py-2.5 text-left transition cursor-pointer ${
+                  className={`rounded border px-3.5 py-2.5 text-left transition cursor-pointer ${
                     !openAmount
                       ? 'border-[#059669] bg-[#ECF4F1] text-[#0F1F1C]'
                       : 'border-[#DCE7E3] bg-[#F6F9F8] text-[#526863] hover:border-[#059669]'
@@ -262,7 +262,7 @@ export function CreateInvoiceView({
                 <button
                   type="button"
                   onClick={() => setOpenAmount(true)}
-                  className={`rounded-xl border px-3.5 py-2.5 text-left transition cursor-pointer ${
+                  className={`rounded border px-3.5 py-2.5 text-left transition cursor-pointer ${
                     openAmount
                       ? 'border-[#059669] bg-[#ECF4F1] text-[#0F1F1C]'
                       : 'border-[#DCE7E3] bg-[#F6F9F8] text-[#526863] hover:border-[#059669]'
@@ -280,7 +280,7 @@ export function CreateInvoiceView({
                 <select
                   value={fiatCode}
                   onChange={(e) => setFiatCode(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] px-3 py-2.5 text-sm font-semibold text-[#0F1F1C] focus:border-[#059669] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded border border-[#DCE7E3] bg-[#F6F9F8] px-3 py-2.5 text-sm font-semibold text-[#0F1F1C] focus:border-[#059669] focus:bg-white focus:outline-none"
                 >
                   {currencies.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -300,7 +300,7 @@ export function CreateInvoiceView({
                   required
                   value={fiatAmount}
                   onChange={(e) => setFiatAmount(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] px-3.5 py-2.5 font-mono text-sm font-bold text-[#0F1F1C] tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded border border-[#DCE7E3] bg-[#F6F9F8] px-3.5 py-2.5 font-mono text-sm font-bold text-[#0F1F1C] tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
@@ -325,12 +325,12 @@ export function CreateInvoiceView({
                 value={merchantWallet}
                 onChange={(e) => setMerchantWallet(e.target.value)}
                 placeholder="Connect your Solana wallet to bind your receiving address..."
-                className="mt-1.5 w-full rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] px-3.5 py-2.5 font-mono text-xs text-[#0F1F1C] disabled:cursor-not-allowed disabled:opacity-65 focus:border-[#059669] focus:bg-white focus:outline-none"
+                className="mt-1.5 w-full rounded border border-[#DCE7E3] bg-[#F6F9F8] px-3.5 py-2.5 font-mono text-xs text-[#0F1F1C] disabled:cursor-not-allowed disabled:opacity-65 focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
 
             {!wallet?.publicKey && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
                 <span className="inline-flex items-center gap-1.5 font-semibold">
                   <Lock className="h-3.5 w-3.5 text-amber-700" />
                   Connect your Solana wallet to unlock payment link creation and bind your receiving address.
@@ -338,7 +338,7 @@ export function CreateInvoiceView({
                 <button
                   type="button"
                   onClick={onConnectWallet}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#059669] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#047857] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded bg-[#059669] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#047857] cursor-pointer"
                 >
                   <Wallet className="h-3.5 w-3.5" />
                   Connect Wallet
@@ -346,7 +346,7 @@ export function CreateInvoiceView({
               </div>
             )}
 
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#DCE7E3] bg-[#ECF4F1]/60 p-3.5">
+            <label className="flex cursor-pointer items-start gap-3 rounded border border-[#DCE7E3] bg-[#ECF4F1]/60 p-3.5">
               <input
                 type="checkbox"
                 checked={strictSafety}
@@ -366,7 +366,7 @@ export function CreateInvoiceView({
             </label>
 
             {error && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-[#BE123C]">
+              <div className="rounded border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-[#BE123C]">
                 {error}
               </div>
             )}
@@ -374,7 +374,7 @@ export function CreateInvoiceView({
             <button
               type="submit"
               disabled={creating || !wallet?.publicKey}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#059669] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#047857] disabled:cursor-not-allowed disabled:bg-[#DCE7E3] disabled:text-[#526863] cursor-pointer"
+              className="flex w-full items-center justify-center gap-2 rounded bg-[#059669] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#047857] disabled:cursor-not-allowed disabled:bg-[#DCE7E3] disabled:text-[#526863] cursor-pointer"
             >
               {creating ? (
                 <>
@@ -400,7 +400,7 @@ export function CreateInvoiceView({
             {created ? (
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-[#059669] px-3 py-1 text-xs font-bold text-white">
+                  <span className="rounded bg-[#059669] px-3 py-1 text-xs font-bold text-white">
                     {created.invoice.status === 'PAID' ? 'Settled on Devnet' : 'Live & Ready'}
                   </span>
                   <span className="font-mono text-xs text-[#526863]">{created.invoice.id}</span>
@@ -418,7 +418,7 @@ export function CreateInvoiceView({
                   </p>
                 </div>
 
-                <div className="flex flex-col items-center rounded-2xl border border-[#DCE7E3] bg-white p-4">
+                <div className="flex flex-col items-center rounded border border-[#DCE7E3] bg-white p-4">
                   <img src={created.qrDataUrl} alt="Solana Pay QR" className="h-44 w-44" />
                   <span className="mt-2 font-mono text-[11px] text-[#526863]">Scannable Solana Pay QR Code</span>
                 </div>
@@ -427,7 +427,7 @@ export function CreateInvoiceView({
                   <button
                     type="button"
                     onClick={() => onCreated(created.invoice)}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#059669] px-4 py-3 text-xs font-bold text-white hover:bg-[#047857] cursor-pointer"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded bg-[#059669] px-4 py-3 text-xs font-bold text-white hover:bg-[#047857] cursor-pointer"
                   >
                     Open Live Checkout
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -436,7 +436,7 @@ export function CreateInvoiceView({
                     <button
                       type="button"
                       onClick={copyShareLink}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#DCE7E3] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0F1F1C] hover:border-[#059669] cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded border border-[#DCE7E3] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0F1F1C] hover:border-[#059669] cursor-pointer"
                     >
                       {copiedUrl ? <Check className="h-3.5 w-3.5 text-[#059669]" /> : <Copy className="h-3.5 w-3.5" />}
                       {copiedUrl ? 'Link Copied' : 'Copy Pay Link'}
@@ -445,7 +445,7 @@ export function CreateInvoiceView({
                       href={created.dialToBlinkUrl || created.blinkActionUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#059669]/40 bg-[#ECF4F1] px-3 py-2.5 text-xs font-bold text-[#059669] hover:bg-[#DCECE6]"
+                      className="inline-flex items-center justify-center gap-1 rounded border border-[#059669]/40 bg-[#ECF4F1] px-3 py-2.5 text-xs font-bold text-[#059669] hover:bg-[#DCECE6]"
                     >
                       Preview on dial.to
                       <ExternalLink className="h-3 w-3" />
@@ -457,7 +457,7 @@ export function CreateInvoiceView({
                       setCreated(null);
                       onCreatedIdChange?.('', '');
                     }}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#DCE7E3] bg-white px-3.5 py-2 text-xs font-semibold text-[#526863] hover:border-[#059669] hover:text-[#0F1F1C] cursor-pointer"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded border border-[#DCE7E3] bg-white px-3.5 py-2 text-xs font-semibold text-[#526863] hover:border-[#059669] hover:text-[#0F1F1C] cursor-pointer"
                   >
                     <PlusCircle className="h-3.5 w-3.5" />
                     Create Another Payment Link
@@ -467,7 +467,7 @@ export function CreateInvoiceView({
             ) : (
               <div className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ECF4F1] text-[#059669]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-[#ECF4F1] text-[#059669]">
                     <QrCode className="h-5 w-5" />
                   </div>
                   <div>

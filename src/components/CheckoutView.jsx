@@ -305,7 +305,7 @@ export function CheckoutView({
   return (
     <div className="space-y-6">
       {/* FULL-WIDTH COMMAND BAND (Matches Nchedo & Oja Full-Width Architectural Rhythm, 100% Porcelain Mint) */}
-      <section className="mint-card rounded-2xl p-5 sm:p-6">
+      <section className="mint-card rounded-lg p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
             <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#059669]">
@@ -325,7 +325,7 @@ export function CheckoutView({
               type="button"
               onClick={handleTestRiskyPool}
               disabled={loadingRisky}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E11D48] transition hover:bg-rose-100 disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E11D48] transition hover:bg-rose-100 disabled:opacity-60 cursor-pointer"
             >
               {loadingRisky ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Flame className="h-3.5 w-3.5" />}
               Test live risky pool
@@ -342,7 +342,7 @@ export function CheckoutView({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectInvoice(item.id)}
-                className={`rounded-xl border px-4 py-3 text-left transition cursor-pointer ${
+                className={`rounded border px-4 py-3 text-left transition cursor-pointer ${
                   active
                     ? 'border-[#059669] bg-[#059669] text-white'
                     : 'border-[#DCE7E3] bg-[#F6F9F8] text-[#0F1F1C] hover:border-[#059669] hover:bg-[#ECF4F1]'
@@ -417,7 +417,7 @@ export function CheckoutView({
                       setCustomMintInput('');
                       selectPayToken(tok.mint);
                     }}
-                    className={`flex flex-col items-start justify-between rounded-xl border px-3 py-2 text-left transition cursor-pointer ${
+                    className={`flex flex-col items-start justify-between rounded border px-3 py-2 text-left transition cursor-pointer ${
                       active
                         ? 'border-[#059669] bg-[#ECF4F1] text-[#0F1F1C]'
                         : 'border-[#DCE7E3] bg-[#F6F9F8] text-[#0F1F1C] hover:border-[#059669] hover:bg-white'
@@ -441,12 +441,12 @@ export function CheckoutView({
                   value={customMintInput}
                   onChange={(e) => setCustomMintInput(e.target.value)}
                   placeholder="Paste any Solana token mint (51M+ via CoinGecko)..."
-                  className="h-full w-full rounded-xl border border-[#DCE7E3] bg-[#F6F9F8] py-2.5 pl-9 pr-3 font-mono text-xs text-[#0F1F1C] placeholder:font-sans placeholder:text-[#526863]/70 focus:border-[#059669] focus:bg-white focus:outline-none"
+                  className="h-full w-full rounded border border-[#DCE7E3] bg-[#F6F9F8] py-2.5 pl-9 pr-3 font-mono text-xs text-[#0F1F1C] placeholder:font-sans placeholder:text-[#526863]/70 focus:border-[#059669] focus:bg-white focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
-                className="shrink-0 rounded-xl border border-[#DCE7E3] bg-white px-4 py-2.5 text-xs font-bold text-[#0F1F1C] transition hover:border-[#059669] hover:bg-[#ECF4F1] cursor-pointer"
+                className="shrink-0 rounded border border-[#DCE7E3] bg-white px-4 py-2.5 text-xs font-bold text-[#0F1F1C] transition hover:border-[#059669] hover:bg-[#ECF4F1] cursor-pointer"
               >
                 Quote Mint
               </button>
@@ -456,13 +456,13 @@ export function CheckoutView({
       </section>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-[#BE123C]">
+        <div className="rounded border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-[#BE123C]">
           {error}
         </div>
       )}
 
       {/* FULL-WIDTH 4-COLUMN LIVE TELEMETRY STRIP (Zero Nested Cards, Instant Scannability) */}
-      <div className="mint-card grid grid-cols-1 divide-y divide-[#DCE7E3] overflow-hidden rounded-2xl sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+      <div className="mint-card grid grid-cols-1 divide-y divide-[#DCE7E3] overflow-hidden rounded-lg sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
         {/* Metric 1: Merchant Bill (or Editable Open Amount) */}
         <div className="p-4 sm:border-b sm:border-r sm:border-[#DCE7E3] lg:border-b-0 lg:border-r-0">
           <div className="flex items-center justify-between gap-2">
@@ -488,7 +488,7 @@ export function CheckoutView({
                   value={customOpenAmount}
                   onChange={(e) => setCustomOpenAmount(e.target.value)}
                   aria-label="Custom payment amount"
-                  className="w-28 rounded-lg border border-[#059669]/50 bg-[#F6F9F8] px-2.5 py-1 font-mono text-lg font-extrabold text-[#0F1F1C] tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
+                  className="w-28 rounded border border-[#059669]/50 bg-[#F6F9F8] px-2.5 py-1 font-mono text-lg font-extrabold text-[#0F1F1C] tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
                 />
                 <span className="font-mono text-xs font-bold text-[#526863]">{inv.fiatCode}</span>
               </div>
@@ -635,18 +635,18 @@ export function CheckoutView({
       </div>
 
       {/* MAIN SEAMLESS SPLIT SHEET (Single Bordered Surface Divided Cleanly Instead of Nested Cards!) */}
-      <section className="mint-card overflow-hidden rounded-2xl">
+      <section className="mint-card overflow-hidden rounded-lg">
         <div className="grid grid-cols-1 divide-y divide-[#DCE7E3] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
           {/* LEFT 7/12: Safety Audit + Settlement Execution (or Verified Devnet Receipt) */}
           <div className="divide-y divide-[#DCE7E3] lg:col-span-7">
             {inv?.status === 'PAID' && inv.receipt ? (
               <div className="space-y-5 p-5 sm:p-6">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ECF4F1] text-[#059669]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-[#ECF4F1] text-[#059669]">
                     <CheckCircle2 className="h-6 w-6" />
                   </div>
                   <div>
-                    <span className="inline-block rounded-full bg-[#059669] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide text-white">
+                    <span className="inline-block rounded bg-[#059669] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide text-white">
                       Verified on Solana Devnet
                     </span>
                     <h2 className="mt-1 text-xl font-extrabold text-[#0F1F1C]">What Just Happened On-Chain</h2>
@@ -683,7 +683,7 @@ export function CheckoutView({
                     <p className="mt-1 text-[11px] text-[#526863]">
                       Stamped exact CoinGecko fiat amount, payment token, and USDC settlement into Solana:
                     </p>
-                    <code className="mt-2 block break-all rounded-lg border border-[#DCE7E3] bg-[#F6F9F8] px-3 py-2 font-mono text-[10px] text-[#0F1F1C]">
+                    <code className="mt-2 block break-all rounded border border-[#DCE7E3] bg-[#F6F9F8] px-3 py-2 font-mono text-[10px] text-[#0F1F1C]">
                       {inv.receipt.memoText ||
                         `TALVO|inv:${inv.id}|fiat:${inv.receipt.fiatDisplay}|pay:${inv.receipt.paySymbol}|settle:USDC`}
                     </code>
@@ -704,7 +704,7 @@ export function CheckoutView({
                       href={inv.receipt.solscanUrl || `https://solscan.io/tx/${inv.receipt.signature}?cluster=devnet`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#059669] px-4 py-3 font-mono text-xs font-bold text-white transition hover:bg-[#047857]"
+                      className="inline-flex items-center justify-center gap-1.5 rounded bg-[#059669] px-4 py-3 font-mono text-xs font-bold text-white transition hover:bg-[#047857]"
                     >
                       View on Solscan
                       <ExternalLink className="h-3.5 w-3.5" />
@@ -716,7 +716,7 @@ export function CheckoutView({
                       }
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#DCE7E3] bg-white px-4 py-3 font-mono text-xs font-bold text-[#0F1F1C] transition hover:border-[#059669]"
+                      className="inline-flex items-center justify-center gap-1.5 rounded border border-[#DCE7E3] bg-white px-4 py-3 font-mono text-xs font-bold text-[#0F1F1C] transition hover:border-[#059669]"
                     >
                       Solana Explorer
                       <ExternalLink className="h-3.5 w-3.5" />
@@ -754,7 +754,7 @@ export function CheckoutView({
                                 {safety.token?.name} ({safety.token?.symbol})
                               </h2>
                               {safety.token?.isRwa && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-[#0EA5E9]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#0369A1]">
+                                <span className="inline-flex items-center gap-1 rounded bg-[#0EA5E9]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#0369A1]">
                                   <Building2 className="h-3 w-3" />
                                   Verified RWA · {safety.token.rwaIssuer?.name}
                                 </span>
@@ -765,7 +765,7 @@ export function CheckoutView({
                         </div>
 
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-mono text-xs font-bold ${verdictMeta.badge}`}
+                          className={`inline-flex items-center gap-1 rounded px-3 py-1 font-mono text-xs font-bold ${verdictMeta.badge}`}
                         >
                           <VerdictIcon className="h-3.5 w-3.5" />
                           {verdict} · {safety.assessment?.score}/100
@@ -773,7 +773,7 @@ export function CheckoutView({
                       </div>
 
                       {quoteData.blockReason && isBlocked && (
-                        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-[#BE123C]">
+                        <div className="rounded border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-[#BE123C]">
                           {quoteData.blockReason}
                         </div>
                       )}
@@ -886,13 +886,13 @@ export function CheckoutView({
                     </div>
 
                     {payError && (
-                      <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+                      <div className="rounded border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
                         {payError}
                       </div>
                     )}
 
                     {!wallet && quoteData.accepted && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCE7E3] bg-[#ECF4F1] px-4 py-2.5 text-xs text-[#0F1F1C]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#DCE7E3] bg-[#ECF4F1] px-4 py-2.5 text-xs text-[#0F1F1C]">
                         <span className="inline-flex items-center gap-1.5 font-semibold">
                           <Lock className="h-3.5 w-3.5 text-[#059669]" />
                           Connect your Solana Devnet wallet to sign and settle on-chain.
@@ -900,7 +900,7 @@ export function CheckoutView({
                         <button
                           type="button"
                           onClick={onConnectWallet}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#059669] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#047857] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded bg-[#059669] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#047857] cursor-pointer"
                         >
                           <Wallet className="h-3.5 w-3.5" />
                           Connect Wallet
@@ -912,7 +912,7 @@ export function CheckoutView({
                       type="button"
                       disabled={!quoteData.accepted || paying || !wallet}
                       onClick={handlePayWithWallet}
-                      className={`flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-bold transition ${
+                      className={`flex w-full items-center justify-center gap-2 rounded px-5 py-3.5 text-sm font-bold transition ${
                         quoteData.accepted && wallet
                           ? 'bg-[#059669] text-white hover:bg-[#047857] active:scale-[0.99] cursor-pointer'
                           : 'cursor-not-allowed bg-[#E2ECE9] text-[#526863]'
@@ -968,11 +968,11 @@ export function CheckoutView({
                     Every scan quotes fresh CoinGecko FX rates automatically.
                   </p>
 
-                  <div className="flex flex-col items-center rounded-2xl border border-[#DCE7E3] bg-[#F6F9F8] py-5 px-4">
+                  <div className="flex flex-col items-center rounded border border-[#DCE7E3] bg-[#F6F9F8] py-5 px-4">
                     <img
                       src={invoiceBundle.qrDataUrl}
                       alt="Solana Pay QR"
-                      className="h-44 w-44 rounded-xl border border-[#DCE7E3] bg-white p-2"
+                      className="h-44 w-44 rounded border border-[#DCE7E3] bg-white p-2"
                     />
                     <span className="mt-2.5 font-mono text-[11px] font-semibold text-[#526863]">
                       Scan with Phantom Mobile · {inv?.merchantName}
@@ -985,7 +985,7 @@ export function CheckoutView({
                         href={invoiceBundle.dialToBlinkUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#059669] px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-[#047857]"
+                        className="inline-flex items-center justify-center gap-1.5 rounded bg-[#059669] px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-[#047857]"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         Preview on dial.to
@@ -995,7 +995,7 @@ export function CheckoutView({
                     <button
                       type="button"
                       onClick={handleCopyBlink}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#ECF4F1] px-3.5 py-2.5 text-xs font-bold text-[#059669] transition hover:bg-[#DCECE6] cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded bg-[#ECF4F1] px-3.5 py-2.5 text-xs font-bold text-[#059669] transition hover:bg-[#DCECE6] cursor-pointer"
                     >
                       {copiedBlink ? (
                         <>
