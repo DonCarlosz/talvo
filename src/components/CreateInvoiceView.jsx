@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Check,
   Copy,
-  ExternalLink,
   Loader2,
   Lock,
   PlusCircle,
@@ -16,6 +15,7 @@ import { talvoApi } from '../lib/api.js';
 import { useLivePolling } from '../lib/useLivePolling.js';
 import { LivePulseBar } from './LivePulseBar.jsx';
 import { CoinGeckoAttribution } from './CoinGeckoAttribution.jsx';
+import { BlinkPreviewModal } from './BlinkPreviewModal.jsx';
 
 export function CreateInvoiceView({
   config,
@@ -39,6 +39,7 @@ export function CreateInvoiceView({
   const [error, setError] = useState('');
   const [created, setCreated] = useState(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [blinkPreviewOpen, setBlinkPreviewOpen] = useState(false);
   const [liveFx, setLiveFx] = useState(null);
   const fxReqRef = useRef(0);
 
@@ -441,15 +442,14 @@ export function CreateInvoiceView({
                       {copiedUrl ? <Check className="h-3.5 w-3.5 text-[#059669]" /> : <Copy className="h-3.5 w-3.5" />}
                       {copiedUrl ? 'Link Copied' : 'Copy Pay Link'}
                     </button>
-                    <a
-                      href={created.dialToBlinkUrl || created.blinkActionUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1 rounded border border-[#059669]/40 bg-[#ECF4F1] px-3 py-2.5 text-xs font-bold text-[#059669] hover:bg-[#DCECE6]"
+                    <button
+                      type="button"
+                      onClick={() => setBlinkPreviewOpen(true)}
+                      className="inline-flex items-center justify-center gap-1 rounded border border-[#059669]/40 bg-[#ECF4F1] px-3 py-2.5 text-xs font-bold text-[#059669] hover:bg-[#DCECE6] cursor-pointer"
                     >
-                      Preview on dial.to
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Preview Live Blink
+                    </button>
                   </div>
                   <button
                     type="button"
@@ -518,6 +518,14 @@ export function CreateInvoiceView({
       </section>
 
       <CoinGeckoAttribution provenance={created?.fx?.provenance} />
+
+      <BlinkPreviewModal
+        open={blinkPreviewOpen}
+        onClose={() => setBlinkPreviewOpen(false)}
+        blinkActionUrl={created?.blinkActionUrl}
+        wallet={wallet}
+        onConnectWallet={onConnectWallet}
+      />
     </div>
   );
 }

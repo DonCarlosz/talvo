@@ -445,21 +445,23 @@ app.get('/api/actions/pay/:id', async (req, res) => {
     const fx = await convertFiatToUsdc(cg, inv.fiatAmount, inv.fiatCode, { appName: 'Talvo' });
     const baseUrl = getPublicBase(req);
     const dSuffix = inv.shareToken ? `&d=${encodeURIComponent(inv.shareToken)}` : '';
+    const usdcShort = Number(fx.settlement.usdcAmount || 0).toFixed(2);
+    const solShort = Number(fx.settlement.solEquivalent || 0).toFixed(4);
 
     res.set(ACTIONS_HEADERS).json({
       type: 'action',
       icon: `${baseUrl}/talvo-blink-icon.svg`,
       title: `Pay ${inv.merchantName} (${fx.fiat.symbol}${inv.fiatAmount.toLocaleString()} ${inv.fiatCode})`,
-      description: `${inv.itemTitle}. Live CoinGecko FX rate: ~${fx.settlement.usdcAmount} USDC (~${fx.settlement.solEquivalent} SOL). Protected by Talvo Pre-Pay Safety Shield. Data by CoinGecko API.`,
-      label: `Pay ${fx.fiat.symbol}${inv.fiatAmount.toLocaleString()} (${fx.settlement.usdcAmount} USDC)`,
+      description: `${inv.itemTitle}. Live CoinGecko FX rate: ~${usdcShort} USDC (~${solShort} SOL). Protected by Talvo Pre-Pay Safety Shield. Data by CoinGecko API.`,
+      label: `Pay ${fx.fiat.symbol}${inv.fiatAmount.toLocaleString()} (${usdcShort} USDC)`,
       links: {
         actions: [
           {
-            label: `Pay in SOL (~${fx.settlement.solEquivalent} SOL)`,
+            label: `Pay in SOL (~${solShort} SOL)`,
             href: `${baseUrl}/api/actions/pay/${inv.id}?symbol=SOL${dSuffix}`,
           },
           {
-            label: `Verify & Pay (${fx.settlement.usdcAmount} USDC eq.)`,
+            label: `Verify & Pay (${usdcShort} USDC)`,
             href: `${baseUrl}/api/actions/pay/${inv.id}?symbol=USDC${dSuffix}`,
           },
         ],

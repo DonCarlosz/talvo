@@ -24,6 +24,7 @@ import { shortAddress, signAndSendPreparedTx } from '../lib/wallet.js';
 import { useLivePolling } from '../lib/useLivePolling.js';
 import { LivePulseBar } from './LivePulseBar.jsx';
 import { CoinGeckoAttribution } from './CoinGeckoAttribution.jsx';
+import { BlinkPreviewModal } from './BlinkPreviewModal.jsx';
 
 function fmtUsd(val) {
   const n = Number(val || 0);
@@ -59,6 +60,7 @@ export function CheckoutView({
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState('');
   const [copiedBlink, setCopiedBlink] = useState(false);
+  const [blinkPreviewOpen, setBlinkPreviewOpen] = useState(false);
   const [pricePulse, setPricePulse] = useState('');
   const quoteReqIdRef = useRef(0);
   const prevPriceRef = useRef(null);
@@ -980,17 +982,15 @@ export function CheckoutView({
                   </div>
 
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {invoiceBundle.dialToBlinkUrl && (
-                      <a
-                        href={invoiceBundle.dialToBlinkUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 rounded bg-[#059669] px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-[#047857]"
+                    {invoiceBundle.blinkActionUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setBlinkPreviewOpen(true)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded bg-[#059669] px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-[#047857] cursor-pointer"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
-                        Preview on dial.to
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
+                        Preview Live Blink
+                      </button>
                     )}
                     <button
                       type="button"
@@ -1049,6 +1049,14 @@ export function CheckoutView({
 
       {/* Full-Width CoinGecko Attribution & Clickable Live Provenance */}
       <CoinGeckoAttribution provenance={quoteData?.provenance || invoiceBundle?.fx?.provenance} />
+
+      <BlinkPreviewModal
+        open={blinkPreviewOpen}
+        onClose={() => setBlinkPreviewOpen(false)}
+        blinkActionUrl={invoiceBundle?.blinkActionUrl}
+        wallet={wallet}
+        onConnectWallet={onConnectWallet}
+      />
     </div>
   );
 }
