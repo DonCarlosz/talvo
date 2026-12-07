@@ -28,9 +28,11 @@ Talvo hides complex DeFi verification behind a clean, responsive Porcelain Mint 
 
 ---
 
-## Screenshot
+## Screenshots
 
 ![Talvo Multi-Fiat Solana Checkout](./docs/screenshots/checkout-safe.png)
+
+![Talvo 3-Second RWA Token Safety Check](./docs/screenshots/token-check-rwa.png)
 
 ---
 
