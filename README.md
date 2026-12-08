@@ -129,7 +129,7 @@ Talvo is a **single-service full-stack app** (Express serves both `/api/*`, `/ac
    - `COINGECKO_API_BASE_URL` = `https://pro-api.coingecko.com/api/v3`
    - `SOLANA_RPC_URL` = `https://api.devnet.solana.com`
    - `PUBLIC_BASE_URL` = your live Render URL (no trailing slash, e.g. `https://talvo-pay.onrender.com`)
-   - Optional ecosystem links: `NCHEDO_PUBLIC_URL`, `EFUA_PUBLIC_URL`
+   - Optional ecosystem links: `NCHEDO_PUBLIC_URL`, `EFUA_PUBLIC_URL`, `OJA_PUBLIC_URL`
 4. Keep **Auto-Deploy** enabled on `main` so future pushes rebuild automatically.
 
 ---
@@ -148,7 +148,7 @@ If you customize or redeploy this codebase, keep these lessons in mind:
 
 ## Open Ecosystem Interoperability (Optional)
 
-Talvo runs 100% standalone. Its shared verification engine lives in [qelvo-core](https://github.com/DonCarlosz/qelvo-core) (vendored into `server/qelvo/`), and it optionally links to sibling tools [Nchedo](https://github.com/DonCarlosz/nchedo) and [Efua](https://github.com/DonCarlosz/efua) via URL handoffs.
+Talvo runs 100% standalone. Its shared verification engine lives in [qelvo-core](https://github.com/DonCarlosz/qelvo-core) (vendored into `server/qelvo/`), and it optionally links to sibling tools [Oja](https://github.com/DonCarlosz/oja), [Nchedo](https://github.com/DonCarlosz/nchedo), and [Efua](https://github.com/DonCarlosz/efua) via URL handoffs.
 
 ## License
 
