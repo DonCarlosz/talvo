@@ -2,7 +2,7 @@
 
 Multi-fiat Solana Pay checkout, shareable Solana Actions/Blinks, and a plain-English, RWA-aware Pre-Pay Token Safety Shield powered by **CoinGecko API**.
 
-Built fresh for the **CoinGecko x Superteam "Long Tail" Hackathon** (Track 4: **Consumer Apps**).
+Built fresh for the **CoinGecko x Superteam "Long Tail" Hackathon** (**Consumer Apps** track).
 
 - **Live Production App:** https://talvo-pay.onrender.com
 - **Live Solana Actions Manifest:** https://talvo-pay.onrender.com/actions.json
