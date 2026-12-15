@@ -6,6 +6,7 @@ Built fresh for the **CoinGecko x Superteam "Long Tail" Hackathon** (**Consumer 
 
 - **Live Production App:** https://talvo-pay.onrender.com
 - **Demo Video (YouTube):** https://youtu.be/fEIstKOychA
+- **Build-in-Public Post (X):** https://x.com/2d4rc/status/2132515394485096918
 - **Live Solana Actions Manifest:** https://talvo-pay.onrender.com/actions.json
 - **Live Health Check:** https://talvo-pay.onrender.com/api/health
 - **Repository:** https://github.com/DonCarlosz/talvo
