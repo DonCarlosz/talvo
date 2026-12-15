@@ -5,6 +5,7 @@ Multi-fiat Solana Pay checkout, shareable Solana Actions/Blinks, and a plain-Eng
 Built fresh for the **CoinGecko x Superteam "Long Tail" Hackathon** (**Consumer Apps** track).
 
 - **Live Production App:** https://talvo-pay.onrender.com
+- **Demo Video (YouTube):** https://youtu.be/fEIstKOychA
 - **Live Solana Actions Manifest:** https://talvo-pay.onrender.com/actions.json
 - **Live Health Check:** https://talvo-pay.onrender.com/api/health
 - **Repository:** https://github.com/DonCarlosz/talvo
